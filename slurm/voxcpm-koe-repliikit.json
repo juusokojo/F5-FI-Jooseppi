@@ -1,0 +1,31 @@
+{
+ "_kommentti": "VoxCPM2-kuuntelukokeen repliikit (scripts/voxcpm_koe.py). 'viite' on viitteen nimi puhepalvelun äänirekisterissä (sama kuin Rooliharjoittelun lähettämä clip). Justiinalla on kiihtymysviitteet k3/k6/k8 (vanhempi tapaamisessa), Valdemarilla tunneviitteet (4.-luokkalainen). Repliikit on kirjoitettu koetta varten, eivätkä ne ole skenaarioiden tekstiä.",
+ "repliikit": [
+  {"id": "justiina_k3_1", "aani": "justiina", "viite": "k3_a", "kuvaus": "rauhallinen",
+   "lauseet": ["Kiitos, että otitte yhteyttä.", "Halusin kuulla, miten Emilian viikko on oikeastaan mennyt."]},
+  {"id": "justiina_k3_2", "aani": "justiina", "viite": "k3_a", "kuvaus": "rauhallinen",
+   "lauseet": ["Ymmärrän kyllä.", "Kertoisitteko vielä, mitä välitunnilla tarkalleen tapahtui?"]},
+  {"id": "justiina_k6_1", "aani": "justiina", "viite": "k6_a", "kuvaus": "kiihtynyt",
+   "lauseet": ["Tämä on jo kolmas kerta tässä kuussa, kun koulusta soitetaan.", "Ei se voi aina olla vain meidän lapsen vika."]},
+  {"id": "justiina_k6_2", "aani": "justiina", "viite": "k6_a", "kuvaus": "kiihtynyt",
+   "lauseet": ["Olisin odottanut, että joku kertoo tästä aiemmin, eikä vasta nyt, kun asia on jo karannut käsistä."]},
+  {"id": "justiina_k8_1", "aani": "justiina", "viite": "k8_a", "kuvaus": "hyvin kiihtynyt",
+   "lauseet": ["Ei, nyt te kuuntelette minua!", "Lastani on kiusattu koko syksyn, eikä kukaan ole tehnyt mitään!"]},
+  {"id": "justiina_k8_2", "aani": "justiina", "viite": "k8_a", "kuvaus": "hyvin kiihtynyt",
+   "lauseet": ["Minä en hyväksy tätä.", "Jos mikään ei muutu, menen rehtorin puheille vielä tänään."]},
+  {"id": "valdemar_arki_1", "aani": "valdemar", "viite": "tunne_arki_a", "kuvaus": "arkinen",
+   "lauseet": ["No mä olin just menossa välkälle, kun Miro tuli siihen."]},
+  {"id": "valdemar_arki_2", "aani": "valdemar", "viite": "tunne_arki_a", "kuvaus": "arkinen",
+   "lauseet": ["Saanks mä mennä jo takasin luokkaan?", "Meillä on kohta matikkaa."]},
+  {"id": "valdemar_iloinen", "aani": "valdemar", "viite": "tunne_iloinen_a", "kuvaus": "iloinen",
+   "lauseet": ["Me voitettiin se jalkapallopeli kolme yhteen!", "Ja mä tein kaks maalia."]},
+  {"id": "valdemar_surullinen", "aani": "valdemar", "viite": "tunne_surullinen_a", "kuvaus": "surullinen",
+   "lauseet": ["Kukaan ei halunnut olla mun kanssa tänään.", "Mä olin ihan yksin koko välkän."]},
+  {"id": "valdemar_pelokas", "aani": "valdemar", "viite": "tunne_pelokas_a", "kuvaus": "pelokas",
+   "lauseet": ["Soitatteks te nyt mun äidille?", "Mä en halua, että se suuttuu."]},
+  {"id": "valdemar_ujo", "aani": "valdemar", "viite": "tunne_ujo_a", "kuvaus": "ujo",
+   "lauseet": ["En mä tiiä.", "Ehkä se oli vähän mun vikakin."]},
+  {"id": "valdemar_kiukkuinen", "aani": "valdemar", "viite": "tunne_kiukkuinen_a", "kuvaus": "kiukkuinen",
+   "lauseet": ["Se aloitti!", "Miks aina mä joudun tänne, vaikka se tönäs ekana?"]}
+ ]
+}
