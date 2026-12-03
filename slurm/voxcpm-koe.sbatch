@@ -27,7 +27,7 @@ done
 mkdir -p "$OUT"
 
 export VOIKKO_LIB_DIR="$VOIKKO_PREFIX/lib" VOIKKO_DICT_DIR="$VOIKKO_PREFIX/lib/voikko"
-export HF_HOME="$VOX/hf" HF_HUB_OFFLINE=1 WANDB_MODE=disabled OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-4}
+export HF_HUB_OFFLINE=1 WANDB_MODE=disabled OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-4}
 
 echo "työ ${SLURM_JOB_ID:-?} solmulla $(hostname), GPU: $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | head -1)"
 echo "tulokset: $OUT"
@@ -38,9 +38,10 @@ echo "tulokset: $OUT"
 SMI=$!
 trap 'kill $SMI 2>/dev/null' EXIT
 
+# F5 käyttää omaa Hugging Face -välimuistiaan (vokooderi), VoxCPM2 kokeen kansiota: HF_HOME vain VoxCPM:lle
 "$F5_ENV/bin/python" "$F5_HOME/scripts/voxcpm_koe.py" --engines f5 --out "$OUT"
 # shellcheck disable=SC2086
-"$VOX/env/bin/python" "$F5_HOME/scripts/voxcpm_koe.py" --engines voxcpm-viite voxcpm-jatko \
+HF_HOME="$VOX/hf" "$VOX/env/bin/python" "$F5_HOME/scripts/voxcpm_koe.py" --engines voxcpm-viite voxcpm-jatko \
   --model "$VOX/VoxCPM2" --out "$OUT" ${KOE_EXTRA:-}
 
 kill $SMI 2>/dev/null || true
