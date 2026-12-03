@@ -100,6 +100,7 @@ Skripti kirjoittaa `slurm/voices.json`:n (gitignoressa). Äänet ilman `--ckpt`-
 sbatch slurm/serve.sbatch
 squeue -u $USER                       # odota RUNNING
 cat ~/.f5-palvelu/osoite.json         # ilmestyy, kun palvelu on valmis
+~/F5-FI-Jooseppi/slurm/stop.sh       # sammutus: peruu omat f5fi-puhe-työt ja odottaa, että GPU vapautuu
 ```
 
 Tarkista ennen ensimmäistä ajoa `sinfo -o "%P %G %l"`: osion nimi ja GPU:n nimi (`--partition=interactive`, `--gres=gpu:a30:1`) ovat `serve.sbatch`:ssa arvauksia.
@@ -107,13 +108,13 @@ Tarkista ennen ensimmäistä ajoa `sinfo -o "%P %G %l"`: osion nimi ja GPU:n nim
 | Tapahtuma | Mitä palvelu tekee |
 |---|---|
 | Käynnistys | Lataa mallit ja lämmittää ne, **kirjoittaa avaimen ja osoitteen vasta sitten** |
-| `scancel` tai aikaraja (SIGTERM) | Jo jonossa olevat lauseet valmistuvat (enintään 15 s, Slurm tappaa 30 s kuluttua), `osoite.json` poistetaan, poistuu koodilla 0 |
+| `slurm/stop.sh`, `scancel` tai aikaraja (SIGTERM) | Jo jonossa olevat lauseet valmistuvat (enintään 15 s, Slurm tappaa 30 s kuluttua), `osoite.json` poistetaan, poistuu koodilla 0 |
 | SIGUSR1 (15 min ennen aikarajaa) | Kirjaa varoituksen; jos seuraaja on jo valmis, siirtyy tyhjennystilaan |
 | Seuraaja valmistuu | Vanha instanssi vastaa vielä pyyntöihin ja sammuu, kun 20 s on kulunut viimeisestä pyynnöstä. Tämän aikana sovellus ehtii lukea uuden osoitteen |
 | Työläinen kaatuu tai jumittuu yli 60 s | Prosessi tapetaan ja käynnistetään uudelleen (enintään 3 kertaa), pyyntö saa virheen |
-| Joutilaana (`F5SERVE_IDLE_EXIT_S`) | Valinnainen: sammuu ja vapauttaa GPU:n |
+| Joutilaana (`F5SERVE_IDLE_EXIT_S`) | Oletuksena sammuu ja vapauttaa GPU:n, kun puhetta ei ole tuotettu 30 minuuttiin (1800 s). Pyyntö `/health` ei pidä palvelua käynnissä, mutta avoin istunto (`/sessions`) pitää. `0` = ei koskaan; ketjussa (`F5SERVE_RESUBMIT=1`) oletus on 0 |
 
-**Viikon rajan ylitys.** `interactive`-osion aikaraja on 7 vrk. Asetuksella `F5SERVE_RESUBMIT=1` jokainen työ tilaa seuraajansa alkamaan 45 min ennen omaa päättymistään; seuraaja ottaa osoitteen heti valmistuttuaan. Oletus on pois, koska ketju varaa GPU:n jatkuvasti. Ketju katkaistaan komennoilla `touch ~/.f5-palvelu/STOP` ja `scancel --name=f5fi-puhe`. Jos seuraaja joutuu jonoon, syntyy katko (sovelluksen kohta 1 kattaa tämän).
+**Viikon rajan ylitys.** `interactive`-osion aikaraja on 7 vrk. Asetuksella `F5SERVE_RESUBMIT=1` jokainen työ tilaa seuraajansa alkamaan 45 min ennen omaa päättymistään; seuraaja ottaa osoitteen heti valmistuttuaan. Oletus on pois, koska ketju varaa GPU:n jatkuvasti. Ketju katkaistaan komennolla `slurm/stop.sh --ketju`. Jos seuraaja joutuu jonoon, syntyy katko (sovelluksen kohta 1 kattaa tämän).
 
 **Kysy ylläpidolta:** sopiiko viikon mittainen GPU-varaus palveluksi `interactive`-osiossa, vai pitäisikö käyttää `normal`-osiota (14 vrk) tai erillistä palveluosiota. A30 on 24 Gt. Painot ovat noin 1,4 Gt per malli ja työläinen lataa kaksi mallia, joten muistia kuluu todennäköisesti vain osa; mittaa `nvidia-smi`llä ajon aikana. Jos klusterissa on MIG-osioita (A30 jakautuu enintään neljään 6 Gt:n osaan), pienempi osa voisi riittää.
 

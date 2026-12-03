@@ -8,7 +8,8 @@
 #SBATCH --signal=B:USR1@900
 #SBATCH --output=%x-%j.log
 #
-# Puhepalvelu Slurm-työnä. Käynnistys: sbatch slurm/serve.sbatch   Sammutus: scancel --name=f5fi-puhe
+# Puhepalvelu Slurm-työnä. Käynnistys: sbatch slurm/serve.sbatch   Sammutus: slurm/stop.sh
+# Sammuu itsestään 30 minuutin käyttämättömyyden jälkeen (F5SERVE_IDLE_EXIT_S) tai aikarajalla (--time).
 # Tarkista GRES-nimi ja osion nimi ensin: sinfo -o "%P %G %l"  (muokkaa --partition ja --gres tarvittaessa)
 #
 # Signaalit: Slurm lähettää SIGUSR1:n 15 minuuttia ennen aikarajaa ja SIGTERM:n aikarajalla tai scancelissa.
@@ -24,8 +25,9 @@ KEYS=${F5SERVE_KEYS_FILE:-$STATE_DIR/avaimet.json}   # valinnainen: erä-avain o
 WORKERS=${F5SERVE_WORKERS:-1}
 QUEUE=${F5SERVE_QUEUE:-4}                      # jonossa enintään näin monta lausetta, sitten 503
 MAX_SESSIONS=${F5SERVE_MAX_SESSIONS:-4}
-IDLE_EXIT_S=${F5SERVE_IDLE_EXIT_S:-0}          # >0: sammu, kun ei käyttöä näin monta sekuntia (vapauttaa GPU:n)
 RESUBMIT=${F5SERVE_RESUBMIT:-0}                # 1: jokainen työ tilaa seuraajansa, jolloin palvelu jatkuu viikosta toiseen
+# Sammuu itsestään ja vapauttaa GPU:n, kun puhetta ei ole tuotettu 30 minuuttiin. 0 = ei koskaan (ketjussa oletus 0).
+IDLE_EXIT_S=${F5SERVE_IDLE_EXIT_S:-$([ "$RESUBMIT" = 1 ] && echo 0 || echo 1800)}
 LIFETIME_S=${F5SERVE_LIFETIME_S:-604800}       # sama kuin --time sekunteina
 OVERLAP_S=${F5SERVE_OVERLAP_S:-2700}           # seuraaja alkaa näin monta sekuntia ennen tämän päättymistä
 
@@ -40,7 +42,7 @@ export HF_HUB_OFFLINE=1 WANDB_MODE=disabled PYTORCH_CUDA_ALLOC_CONF=expandable_s
 export OMP_NUM_THREADS=$(( ${SLURM_CPUS_PER_TASK:-4} / WORKERS > 0 ? ${SLURM_CPUS_PER_TASK:-4} / WORKERS : 1 ))
 GPU_FRACTION=$("$F5_ENV/bin/python" -c "print(round(0.9 / $WORKERS, 3))")
 
-echo "työ $SLURM_JOB_ID solmulla $(hostname): $WORKERS työläistä, $MAX_SESSIONS istuntoa, GPU: $(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader | head -1)"
+echo "työ $SLURM_JOB_ID solmulla $(hostname): $WORKERS työläistä, $MAX_SESSIONS istuntoa, sammuu joutilaana: ${IDLE_EXIT_S} s, GPU: $(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader | head -1)"
 
 if [ "$RESUBMIT" = 1 ] && [ ! -e "$STATE_DIR/STOP" ]; then
   # Seuraaja alkaa ennen tämän päättymistä ja ottaa osoitteen (current.json) heti kun on valmis; tämä tyhjenee itsestään.
