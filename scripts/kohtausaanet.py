@@ -196,6 +196,149 @@ def transcribe_words(wave, sr, model):
     return words, res["text"].strip()
 
 
+def scene_triggers(sc, words):
+    """Trigger rows of a scene and the missing ones."""
+    triggers, missing = [], []
+    for t in sc.get("laukaisut", []):
+        hit = find_anchor(sc["tts_teksti"], t["ankkuri"], t.get("esiintyma", 1), words)
+        triggers.append({"merkinta": t["merkinta"], "ankkuri": t["ankkuri"], "esiintyma": t.get("esiintyma", 1), **hit})
+        if hit["tila"] == MISSING:
+            missing.append({"kohtaus": sc["id"], "merkinta": t["merkinta"], "ankkuri": t["ankkuri"],
+                            "esiintyma": t.get("esiintyma", 1), "syy": hit["syy"]})
+    return triggers, missing
+
+
+def pause_of(sc):
+    return float(sc.get("tauko_jalkeen_s", 0) or 0)
+
+
+def with_pause(speech, pause_s, sr):
+    return np.concatenate([speech, np.zeros(int(round(pause_s * sr)), np.float32)])
+
+
+def timeline(rows):
+    """Sets each row's start in the whole (alku_kokonaisuudessa_s) from the lengths before it; returns the total."""
+    total = 0.0
+    for r in rows:
+        r["alku_kokonaisuudessa_s"] = round(total, 3)
+        total += r["kesto_s"]
+    return round(total, 3)
+
+
+def load_tts(f5fi, args):
+    if not os.path.exists(args.ref):
+        folder = os.path.dirname(args.ref)
+        have = sorted(f for f in os.listdir(folder) if f.endswith(".wav")) if os.path.isdir(folder) else []
+        sys.exit(f"viitettä {args.ref} ei ole. Kansiossa {folder}: {', '.join(have) or 'ei wav-tiedostoja'}")
+    ref_text = open(os.path.splitext(args.ref)[0] + ".txt", encoding="utf-8").read().strip()
+    return f5fi.load_model(f5fi.resolve_ckpt(args.ckpt)), ref_text
+
+
+def report(rows, total, missing, level, path, notes=()):
+    print(f"\nÄänenvoimakkuus: {level:.1f} LUFS\n")
+    print(f"{'kohtaus':8}{'kesto':>9}  Whisper  laukaisut")
+    for r in rows:
+        trig = ", ".join(f"{t['merkinta']} {t['aika_s']:.2f}" if t["aika_s"] is not None else f"{t['merkinta']} PUUTTUU"
+                         for t in r["laukaisut"])
+        extra = f" (sis. {r['tauko_jalkeen_s']:g} s tauon)" if r["tauko_jalkeen_s"] else ""
+        print(f"{r['id']:8}{r['kesto_s']:8.2f}s  {r['whisper_pisteet']:.2f}     {trig}{extra}")
+    m, s = divmod(total, 60)
+    print(f"\nKokonaiskesto: {total:.2f} s ({int(m)} min {s:.1f} s)")
+    for n in notes:
+        print(n)
+    checks = [(r["id"], t) for r in rows for t in r["laukaisut"] if t["tila"] == CHECK]
+    if checks:
+        print("\nLöytyi eri kirjoitusasulla (tarkista):")
+        for i, t in checks:
+            print(f"  {i} {t['merkinta']}: ankkuri \"{t['ankkuri']}\", kuultu \"{t['kuultu']}\"")
+    print("\nPuuttuvat laukaisut:" if missing else "\nKaikki ankkurit löytyivät.")
+    for p in missing:
+        print(f"  {p['kohtaus']} {p['merkinta']}: \"{p['ankkuri']}\" ({p['esiintyma']}.) – {p['syy']}")
+    print(f"\n{path}")
+
+
+def write_json(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(to_json(data), f, ensure_ascii=False, indent=2)
+
+
+def update(args, plan, out, f5fi):
+    """--update: regenerate only the named scenes, normalized to the level already in ajoitus.json, and refit the
+    pause after every scene whose tauko_jalkeen_s changed. Other wavs are not written."""
+    aani, raw_dir = os.path.join(out, "aani"), os.path.join(out, "aani", "raaka")
+    path = os.path.join(out, "ajoitus.json")
+    if not os.path.exists(path):
+        sys.exit(f"--update tarvitsee aiemman ajon tiedoston {path}")
+    old = json.load(open(path, encoding="utf-8"))
+    level = float(old["aanenvoimakkuus_lufs"])
+    scenes = {sc["id"]: sc for sc in plan["kohtaukset"]}
+    old_rows = {r["id"]: r for r in old["kohtaukset"]}
+    if [sc["id"] for sc in plan["kohtaukset"]] != [r["id"] for r in old["kohtaukset"]]:
+        sys.exit("suunnitelman kohtaukset eivät ole samat kuin ajoitus.json:ssa; aja koko suunnitelma uudelleen")
+    ids = [i.strip() for i in args.update.split(",") if i.strip()]
+    unknown = [i for i in ids if i not in scenes]
+    if unknown:
+        sys.exit(f"tuntemattomia kohtauksia: {', '.join(unknown)}")
+    notes, written = [], []
+
+    tts, ref_text = load_tts(f5fi, args)
+    for i in ids:
+        sc = scenes[i]
+        raw_path = os.path.join(raw_dir, f"{i}.wav")
+        backup = os.path.join(raw_dir, f"{i}.edellinen.wav")
+        if os.path.exists(raw_path) and not os.path.exists(backup):  # the first take is kept over later updates
+            os.replace(raw_path, backup)
+        print(f"{i}: tuotetaan …", flush=True)
+        wave, sr, synth = synthesize_scene(tts, f5fi, args.ref, ref_text, sc["tts_teksti"], raw_dir, i,
+                                           args.candidates, args.seed)
+        sf.write(raw_path, wave, sr)
+        L = loudness(wave, sr)
+        gain = 10 ** ((level - L) / 20)
+        peak = float(np.max(np.abs(wave))) * gain
+        if 20 * np.log10(max(peak, 1e-9)) > PEAK_DBFS:  # cannot reach the level of the others without clipping
+            gain *= 10 ** (PEAK_DBFS / 20) / peak
+            notes.append(f"HUOM: {i} jäi tasolle {loudness(wave * gain, sr):.1f} LUFS, koska huippu olisi ylittänyt "
+                         f"{PEAK_DBFS:g} dBFS")
+        speech = (wave * gain).astype(np.float32)
+        print(f"{i}: Whisper …", flush=True)
+        words, heard = transcribe_words(speech, sr, f5fi.WHISPER)
+        full = with_pause(speech, pause_of(sc), sr)
+        sf.write(os.path.join(aani, f"{i}.wav"), full, sr)
+        written.append(i)
+        triggers, _ = scene_triggers(sc, words)
+        old_rows[i] = {"id": i, "tiedosto": os.path.relpath(os.path.join(aani, f"{i}.wav"), out),
+                       "kesto_s": round(len(full) / sr, 3), "puheen_kesto_s": round(len(speech) / sr, 3),
+                       "tauko_jalkeen_s": pause_of(sc), "laukaisut": triggers, "whisper": heard,
+                       "whisper_pisteet": round(f5fi.score(sc["tts_teksti"], heard), 3), "whisper_sanat": words,
+                       "lauseet": synth, "aanenvoimakkuus_lufs": round(loudness(speech, sr), 2),
+                       "huippu_dbfs": round(20 * np.log10(max(float(np.max(np.abs(speech))), 1e-9)), 2)}
+
+    for i, sc in scenes.items():  # pauses that changed in the plan
+        r = old_rows[i]
+        if i in ids or abs(pause_of(sc) - float(r.get("tauko_jalkeen_s", 0) or 0)) < 1e-9:
+            continue
+        wav_path = os.path.join(out, r["tiedosto"])
+        data, sr = sf.read(wav_path, dtype="float32")
+        speech = data[:int(round(r["puheen_kesto_s"] * sr))]  # the speech without the old pause
+        full = with_pause(speech, pause_of(sc), sr)
+        sf.write(wav_path, full, sr)
+        written.append(i)
+        notes.append(f"{i}: tauko {r.get('tauko_jalkeen_s', 0):g} s -> {pause_of(sc):g} s, puhe ennallaan")
+        r["tauko_jalkeen_s"], r["kesto_s"] = pause_of(sc), round(len(full) / sr, 3)
+
+    rows = [old_rows[sc["id"]] for sc in plan["kohtaukset"]]
+    total = timeline(rows)
+    missing = [{"kohtaus": r["id"], "merkinta": t["merkinta"], "ankkuri": t["ankkuri"], "esiintyma": t["esiintyma"],
+                "syy": t.get("syy")} for r in rows for t in r["laukaisut"] if t["tila"] == MISSING]
+    os.replace(path, os.path.join(out, "ajoitus.edellinen.json"))
+    old.update({"lahde": os.path.basename(args.plan), "kokonaiskesto_s": total, "kohtaukset": rows,
+                "puuttuvat": missing})
+    old.setdefault("paivitykset", []).append({"tuotettu_uudelleen": ids, "kirjoitetut_aanet": written})
+    write_json(path, old)
+    notes.append(f"Kirjoitetut äänitiedostot: {', '.join(written) or 'ei mitään'}; muihin ei koskettu.")
+    report(rows, total, missing, level, path, notes)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("plan", help="puhesuunnitelma (json)")
@@ -208,6 +351,9 @@ def main():
     g.add_argument("--force", action="store_true", help="tuota raakaotot uudelleen, vaikka ne ovat jo olemassa")
     g.add_argument("--no-synth", action="store_true",
                    help="älä tuota ääntä: käytä raakaottoja (aani/raaka/), ja pysähdy, jos yksikin puuttuu")
+    g.add_argument("--update", metavar="K10[,K11]",
+                   help="tuota vain nämä kohtaukset uudelleen aiemman ajoitus.json:n tasolle ja päivitä muuttuneet "
+                        "tauot; muihin äänitiedostoihin ei kosketa")
     args = ap.parse_args()
 
     plan = json.load(open(args.plan, encoding="utf-8"))
@@ -218,6 +364,9 @@ def main():
 
     sys.path.insert(0, SCRIPTS)
     import f5fi
+
+    if args.update:
+        return update(args, plan, out, f5fi)
 
     have = [sc["id"] for sc in scenes if os.path.exists(os.path.join(raw_dir, f"{sc['id']}.wav"))]
     lacking = [sc["id"] for sc in scenes if sc["id"] not in have]
@@ -234,12 +383,7 @@ def main():
             print(f"{sc['id']}: raakaotto on jo olemassa, käytetään sitä")
             continue
         if tts is None:
-            if not os.path.exists(args.ref):
-                folder = os.path.dirname(args.ref)
-                have = sorted(f for f in os.listdir(folder) if f.endswith(".wav")) if os.path.isdir(folder) else []
-                sys.exit(f"viitettä {args.ref} ei ole. Kansiossa {folder}: {', '.join(have) or 'ei wav-tiedostoja'}")
-            ref_text = open(os.path.splitext(args.ref)[0] + ".txt", encoding="utf-8").read().strip()
-            tts = f5fi.load_model(f5fi.resolve_ckpt(args.ckpt))
+            tts, ref_text = load_tts(f5fi, args)
         print(f"{sc['id']}: tuotetaan …", flush=True)
         wave, sr, rows = synthesize_scene(tts, f5fi, args.ref, ref_text, sc["tts_teksti"], raw_dir, sc["id"],
                                           args.candidates, args.seed)
@@ -252,61 +396,34 @@ def main():
     norm = {i: (raw[i] * g).astype(np.float32) for i, g in zip(ids, gains)}
 
     # 3.-4. timing, pause after, files
-    rows, missing, total = [], [], 0.0
+    rows, missing = [], []
     for sc in scenes:
         i = sc["id"]
         print(f"{i}: Whisper …", flush=True)
         words, heard = transcribe_words(norm[i], sr, f5fi.WHISPER)
-        speech_s = len(norm[i]) / sr
-        pause_s = float(sc.get("tauko_jalkeen_s", 0) or 0)
-        wave = np.concatenate([norm[i], np.zeros(int(round(pause_s * sr)), np.float32)])
+        wave = with_pause(norm[i], pause_of(sc), sr)
         sf.write(os.path.join(aani, f"{i}.wav"), wave, sr)
-        length = len(wave) / sr
-        triggers = []
-        for t in sc.get("laukaisut", []):
-            hit = find_anchor(sc["tts_teksti"], t["ankkuri"], t.get("esiintyma", 1), words)
-            triggers.append({"merkinta": t["merkinta"], "ankkuri": t["ankkuri"], "esiintyma": t.get("esiintyma", 1),
-                             **hit})
-            if hit["tila"] == MISSING:
-                missing.append({"kohtaus": i, "merkinta": t["merkinta"], "ankkuri": t["ankkuri"],
-                                "esiintyma": t.get("esiintyma", 1), "syy": hit["syy"]})
+        triggers, miss = scene_triggers(sc, words)
+        missing += miss
         row = {"id": i, "tiedosto": os.path.relpath(os.path.join(aani, f"{i}.wav"), out),
-               "kesto_s": round(length, 3), "puheen_kesto_s": round(speech_s, 3), "tauko_jalkeen_s": pause_s,
-               "alku_kokonaisuudessa_s": round(total, 3), "laukaisut": triggers,
+               "kesto_s": round(len(wave) / sr, 3), "puheen_kesto_s": round(len(norm[i]) / sr, 3),
+               "tauko_jalkeen_s": pause_of(sc), "laukaisut": triggers,
                "whisper": heard, "whisper_pisteet": round(f5fi.score(sc["tts_teksti"], heard), 3),
                "whisper_sanat": words}
         if i in synth_rows:
             row["lauseet"] = synth_rows[i]
         rows.append(row)
-        total += length
+    total = timeline(rows)
 
-    result = {"lahde": os.path.basename(args.plan), "video": plan.get("video"), "aani": plan.get("aani"),
-              "viite": os.path.relpath(args.ref, ROOT), "malli": os.path.relpath(f5fi.resolve_ckpt(args.ckpt), ROOT),
-              "ehdokkaita": args.candidates, "siemen": args.seed, "lauseiden_tauko_s": SENTENCE_PAUSE_S,
-              "aanenvoimakkuus_lufs": round(level, 2), "huippu_enintaan_dbfs": PEAK_DBFS,
-              "aikaleima": "ankkurisanan alku Whisperin sanatason aikaleimoista, sekunteina kohtauksen alusta",
-              "kokonaiskesto_s": round(total, 3), "kohtaukset": rows, "puuttuvat": missing}
-    with open(os.path.join(out, "ajoitus.json"), "w", encoding="utf-8") as f:
-        json.dump(to_json(result), f, ensure_ascii=False, indent=2)
-
-    print(f"\nÄänenvoimakkuus: {level:.1f} LUFS kaikissa kohtauksissa\n")
-    print(f"{'kohtaus':8}{'kesto':>9}  Whisper  laukaisut")
-    for r in rows:
-        trig = ", ".join(f"{t['merkinta']} {t['aika_s']:.2f}" if t["aika_s"] is not None else f"{t['merkinta']} PUUTTUU"
-                         for t in r["laukaisut"])
-        extra = f" (sis. {r['tauko_jalkeen_s']:g} s tauon)" if r["tauko_jalkeen_s"] else ""
-        print(f"{r['id']:8}{r['kesto_s']:8.2f}s  {r['whisper_pisteet']:.2f}     {trig}{extra}")
-    m, s = divmod(total, 60)
-    print(f"\nKokonaiskesto: {total:.2f} s ({int(m)} min {s:.1f} s)")
-    checks = [(r["id"], t) for r in rows for t in r["laukaisut"] if t["tila"] == CHECK]
-    if checks:
-        print("\nLöytyi eri kirjoitusasulla (tarkista):")
-        for i, t in checks:
-            print(f"  {i} {t['merkinta']}: ankkuri \"{t['ankkuri']}\", kuultu \"{t['kuultu']}\"")
-    print("\nPuuttuvat laukaisut:" if missing else "\nKaikki ankkurit löytyivät.")
-    for p in missing:
-        print(f"  {p['kohtaus']} {p['merkinta']}: \"{p['ankkuri']}\" ({p['esiintyma']}.) – {p['syy']}")
-    print(f"\n{os.path.join(out, 'ajoitus.json')}")
+    path = os.path.join(out, "ajoitus.json")
+    write_json(path, {"lahde": os.path.basename(args.plan), "video": plan.get("video"), "aani": plan.get("aani"),
+                      "viite": os.path.relpath(args.ref, ROOT),
+                      "malli": os.path.relpath(f5fi.resolve_ckpt(args.ckpt), ROOT),
+                      "ehdokkaita": args.candidates, "siemen": args.seed, "lauseiden_tauko_s": SENTENCE_PAUSE_S,
+                      "aanenvoimakkuus_lufs": round(level, 2), "huippu_enintaan_dbfs": PEAK_DBFS,
+                      "aikaleima": "ankkurisanan alku Whisperin sanatason aikaleimoista, sekunteina kohtauksen alusta",
+                      "kokonaiskesto_s": total, "kohtaukset": rows, "puuttuvat": missing})
+    report(rows, total, missing, level, path)
 
 
 if __name__ == "__main__":

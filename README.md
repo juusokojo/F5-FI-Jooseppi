@@ -160,6 +160,7 @@ Malli pitää pilkun kohdalla usein lähes pisteen pituisen tauon (0,22–0,38 s
 - Whisper litteroi jokaisen kohtauksen sanatason aikaleimoin. Laukaisun aika on ankkurisanan n:nnen esiintymän alkuhetki. Jos Whisper kirjoittaa ankkurin eri tavalla, esimerkiksi "REC-painike" eikä "rek-painike", laukaisu merkitään tilaan `löytyi, tarkista`. Jos ankkuria ei kuulu oikealla kohdalla, aikaa ei arvata, vaan laukaisu merkitään tilaan `puuttuu`.
 - Kentän `tauko_jalkeen_s` mukainen hiljaisuus lisätään kohtauksen loppuun.
 - Tulokset tallentuvat näin: `<kansio>/aani/K01.wav` …, raakaotot kansioon `<kansio>/aani/raaka/` ja ajoitukset tiedostoon `<kansio>/ajoitus.json`. Kun skripti ajetaan uudelleen, se käyttää valmiita raakaottoja. Valitsin `--force` tuottaa ne uudelleen. Valitsin `--no-synth` ei tuota ääntä lainkaan: se ajaa vain normalisoinnin, Whisperin ja ajoituksen ja pysähtyy, jos yksikin raakaotto puuttuu.
+- Valitsin `--update K10` tuottaa vain nimetyt kohtaukset uudelleen ja normalisoi ne aiemman `ajoitus.json`:n tasolle. Se päivittää myös ne tauot, joiden `tauko_jalkeen_s` on muuttunut: puhe pysyy ennallaan, ja vain hiljaisuus vaihtuu. Muihin äänitiedostoihin se ei koske. Edellinen raakaotto ja ajoitustiedosto säilytetään `.edellinen`-päätteellä.
 
 ## Viitenäytteet ja vertailu
 
