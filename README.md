@@ -159,7 +159,7 @@ Malli pitää pilkun kohdalla usein lähes pisteen pituisen tauon (0,22–0,38 s
 - Kaikki kohtaukset normalisoidaan samaan äänenvoimakkuuteen (BS.1770, −16 LUFS). Jos jokin kohtaus ylittäisi silloin huipputason −1 dBFS, tasoa lasketaan kaikissa kohtauksissa.
 - Whisper litteroi jokaisen kohtauksen sanatason aikaleimoin. Laukaisun aika on ankkurisanan n:nnen esiintymän alkuhetki. Jos Whisper kirjoittaa ankkurin eri tavalla, esimerkiksi "REC-painike" eikä "rek-painike", laukaisu merkitään tilaan `löytyi, tarkista`. Jos ankkuria ei kuulu oikealla kohdalla, aikaa ei arvata, vaan laukaisu merkitään tilaan `puuttuu`.
 - Kentän `tauko_jalkeen_s` mukainen hiljaisuus lisätään kohtauksen loppuun.
-- Tulokset tallentuvat näin: `<kansio>/aani/K01.wav` …, raakaotot kansioon `<kansio>/aani/raaka/` ja ajoitukset tiedostoon `<kansio>/ajoitus.json`. Kun skripti ajetaan uudelleen, se käyttää valmiita raakaottoja. Valitsin `--force` tuottaa ne uudelleen.
+- Tulokset tallentuvat näin: `<kansio>/aani/K01.wav` …, raakaotot kansioon `<kansio>/aani/raaka/` ja ajoitukset tiedostoon `<kansio>/ajoitus.json`. Kun skripti ajetaan uudelleen, se käyttää valmiita raakaottoja. Valitsin `--force` tuottaa ne uudelleen. Valitsin `--no-synth` ei tuota ääntä lainkaan: se ajaa vain normalisoinnin, Whisperin ja ajoituksen ja pysähtyy, jos yksikin raakaotto puuttuu.
 
 ## Viitenäytteet ja vertailu
 

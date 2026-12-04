@@ -101,9 +101,24 @@ def common_gains(waves, sr, target=TARGET_LUFS, peak_dbfs=PEAK_DBFS):
     louds = [loudness(w, sr) for w in waves]
     level = target
     for w, L in zip(waves, louds):
-        peak_db = 20 * np.log10(max(np.max(np.abs(w)), 1e-9))
+        peak_db = 20 * np.log10(max(float(np.max(np.abs(w))), 1e-9))
         level = min(level, L + (peak_dbfs - peak_db))  # the loudest this wave can be without passing the peak
-    return [10 ** ((level - L) / 20) for L in louds], level
+    level = float(level)
+    return [float(10 ** ((level - L) / 20)) for L in louds], level
+
+
+def to_json(obj):
+    """obj with numpy numbers and arrays (float32, float64, int64, bool_, ndarray) turned into plain Python ones, in
+    every nested dict and list, so json.dump takes it."""
+    if isinstance(obj, dict):
+        return {str(k): to_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [to_json(v) for v in obj]
+    if isinstance(obj, np.ndarray):
+        return to_json(obj.tolist())
+    if isinstance(obj, np.generic):
+        return obj.item()
+    return obj
 
 
 # ---- anchors ------------------------------------------------------------------------------------------------------
@@ -189,7 +204,10 @@ def main():
     ap.add_argument("--ckpt", help="oletus: suositeltu hienosäädetty malli (f5fi.FINETUNED_CKPT)")
     ap.add_argument("--candidates", type=int, default=3)
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--force", action="store_true", help="tuota raakaotot uudelleen, vaikka ne ovat jo olemassa")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--force", action="store_true", help="tuota raakaotot uudelleen, vaikka ne ovat jo olemassa")
+    g.add_argument("--no-synth", action="store_true",
+                   help="älä tuota ääntä: käytä raakaottoja (aani/raaka/), ja pysähdy, jos yksikin puuttuu")
     args = ap.parse_args()
 
     plan = json.load(open(args.plan, encoding="utf-8"))
@@ -200,6 +218,12 @@ def main():
 
     sys.path.insert(0, SCRIPTS)
     import f5fi
+
+    have = [sc["id"] for sc in scenes if os.path.exists(os.path.join(raw_dir, f"{sc['id']}.wav"))]
+    lacking = [sc["id"] for sc in scenes if sc["id"] not in have]
+    print(f"Raakaotot kansiossa {raw_dir}: {len(have)}/{len(scenes)}" + (f", puuttuu {', '.join(lacking)}" if lacking else ""))
+    if args.no_synth and lacking:
+        sys.exit("--no-synth: raakaottoja puuttuu, mitään ei tuotettu eikä tallennettu")
 
     # 1. synthesis
     raw, sr, synth_rows, tts, ref_text = {}, None, {}, None, None
@@ -263,7 +287,7 @@ def main():
               "aikaleima": "ankkurisanan alku Whisperin sanatason aikaleimoista, sekunteina kohtauksen alusta",
               "kokonaiskesto_s": round(total, 3), "kohtaukset": rows, "puuttuvat": missing}
     with open(os.path.join(out, "ajoitus.json"), "w", encoding="utf-8") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2)
+        json.dump(to_json(result), f, ensure_ascii=False, indent=2)
 
     print(f"\nÄänenvoimakkuus: {level:.1f} LUFS kaikissa kohtauksissa\n")
     print(f"{'kohtaus':8}{'kesto':>9}  Whisper  laukaisut")

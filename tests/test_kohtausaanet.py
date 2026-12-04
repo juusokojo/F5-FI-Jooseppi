@@ -93,6 +93,27 @@ class Loudness(unittest.TestCase):
         self.assertLessEqual(20 * np.log10(np.max(np.abs(spiky * gains[0]))), k.PEAK_DBFS + 1e-6)
 
 
+class Json(unittest.TestCase):
+    def test_numpy_numbers(self):
+        import json
+        data = {"a": np.float32(-16.5), "b": [np.float64(1.25), {"c": np.int64(3)}], "d": np.bool_(True),
+                "e": np.arange(2, dtype=np.int64), "f": (np.float32(0.5),), "g": "teksti", "h": None}
+        out = json.loads(json.dumps(k.to_json(data)))
+        self.assertEqual(out, {"a": -16.5, "b": [1.25, {"c": 3}], "d": True, "e": [0, 1], "f": [0.5], "g": "teksti",
+                               "h": None})
+
+    def test_peak_limited_level_is_plain(self):
+        # the run that crashed: float32 audio, level set by a peak
+        sr = 24000
+        t = np.arange(sr * 2) / sr
+        spiky = (0.01 * np.sin(2 * np.pi * 200 * t)).astype(np.float32)
+        spiky[100] = 1.0
+        gains, level = k.common_gains([spiky], sr)
+        self.assertLess(level, k.TARGET_LUFS)
+        self.assertIs(type(level), float)
+        self.assertTrue(all(type(g) is float for g in gains))
+
+
 class Sentences(unittest.TestCase):
     def test_split(self):
         self.assertEqual(k.sentences("Valitse äs-dee formät -toiminto. Rek-painike poistaa kaiken. Kun näytöllä "
