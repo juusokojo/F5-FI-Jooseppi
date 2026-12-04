@@ -147,6 +147,20 @@ Malli pitää pilkun kohdalla usein lähes pisteen pituisen tauon (0,22–0,38 s
 - Kun lause jaetaan kaksoispisteen kohdalta (E1), asetus koskee kumpaakin osaa. Kaksoispisteen tauko pysyy 0,3 sekunnissa.
 - **Raja koskee myös virkkeiden välistä taukoa,** jos samassa tekstissä on useampi virke. Kokeessa "Juna oli puoli tuntia myöhässä. Siksi ehdin lukea koko lehden." ainoa tauko oli pisteen kohdalla, ja se lyheni 0,33 sekunnista 0,15 sekuntiin. Anna virkkeet siksi erikseen. `read_text.py` tekee niin itse.
 
+## Videon kohtausäänet ja ajoitus
+
+[kohtausaanet.py](scripts/kohtausaanet.py) tuottaa puhesuunnitelmasta (JSON, jossa on kentät `kohtaukset[].tts_teksti` ja `laukaisut`) jokaiselle kohtaukselle oman WAV-tiedoston ja ajoitustiedoston:
+
+```bash
+.venv/bin/python -I scripts/kohtausaanet.py kokonaisuus2_puhe.json --out <kansio>
+```
+
+- Ääni tuotetaan lause kerrallaan kuten `read_text.py`:ssä: kolme ehdokasta, lauseiden väliin tulee 0,3 s tauko. Oletusviite on Justiina2:n `data/viite/justiina2/tunne_kertoja_b.wav`, ja sen voi vaihtaa valitsimella `--ref`.
+- Kaikki kohtaukset normalisoidaan samaan äänenvoimakkuuteen (BS.1770, −16 LUFS). Jos jokin kohtaus ylittäisi silloin huipputason −1 dBFS, tasoa lasketaan kaikissa kohtauksissa.
+- Whisper litteroi jokaisen kohtauksen sanatason aikaleimoin. Laukaisun aika on ankkurisanan n:nnen esiintymän alkuhetki. Jos Whisper kirjoittaa ankkurin eri tavalla, esimerkiksi "REC-painike" eikä "rek-painike", laukaisu merkitään tilaan `löytyi, tarkista`. Jos ankkuria ei kuulu oikealla kohdalla, aikaa ei arvata, vaan laukaisu merkitään tilaan `puuttuu`.
+- Kentän `tauko_jalkeen_s` mukainen hiljaisuus lisätään kohtauksen loppuun.
+- Tulokset tallentuvat näin: `<kansio>/aani/K01.wav` …, raakaotot kansioon `<kansio>/aani/raaka/` ja ajoitukset tiedostoon `<kansio>/ajoitus.json`. Kun skripti ajetaan uudelleen, se käyttää valmiita raakaottoja. Valitsin `--force` tuottaa ne uudelleen.
+
 ## Viitenäytteet ja vertailu
 
 ```bash
