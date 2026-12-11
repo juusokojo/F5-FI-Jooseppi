@@ -68,7 +68,7 @@ Muulla perusmallilla koulutettuihin painoihin pätee kyseisen perusmallin lisens
 
 **Aineisto.** Hienosäädössä käytettyjä alkuperäisiä nauhoituksia ei jaeta, eikä tämä lupa koske niitä.
 
-**Luvan muuttaminen ja peruminen.** Lupaa voidaan muuttaa tai se voidaan perua uusien käyttöjen osalta ilmoittamalla siitä tässä tiedostossa. Muutos voi koskea yhtä tai useampaa ääntä. Ennen ilmoitusta tehdyt ja julkaistut opetus- ja tutkimusmateriaalit saavat jäädä käyttöön.
+**Luvan muuttaminen ja peruminen.** Lupaa voidaan muuttaa tai se voidaan perua uusien käyttöjen osalta ilmoittamalla siitä tässä tiedostossa. Muutos voi koskea yhtä ääntä tai useampaa. Ennen ilmoitusta tehdyt ja julkaistut opetus- ja tutkimusmateriaalit saavat jäädä käyttöön.
 
 **Kaupallinen käyttö.** Kaupallinen käyttö ei ole mahdollista näillä malleilla, koska perusmallin lisenssi kieltää sen. Kaupallisesta käytöstä voi sopia erikseen eri perusmallilla toteutetusta versiosta.
 
