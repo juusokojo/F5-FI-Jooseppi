@@ -1,6 +1,8 @@
 # F5-fi: käyttö muissa projekteissa
 
-Tämä ohje on tarkoitettu Claude Code -istunnolle, joka tuottaa toisessa projektissa suomenkielistä puhetta F5-fi-mallin äänillä (Jooseppi, Justiina, Justiina2, Valdemar). Ohje on päivitetty 2026-11-24.
+Tämä ohje on tarkoitettu Claude Code -istunnolle, joka tuottaa toisessa projektissa suomenkielistä puhetta F5-fi-mallin äänillä (Jooseppi, Justiina, Justiina2, Valdemar). Ohje on päivitetty 2026-12-11.
+
+> **Linjaus 11.12.2026: äänitteet tuotetaan Lehmuksen puhepalvelussa aina, kun siihen saadaan yhteys.** Tämä koskee kaikkia äänitteitä, esimerkiksi videoiden puhetta, myös silloin, kun käytät alla kuvattuja paikallisia skriptejä (`speak.py`, `read_text.py`). Paikallinen synteesi Macilla on varalla, kun palvelu ei ole käynnissä, siihen ei saada yhteyttä tai tarvitset ominaisuutta, jota palvelu ei tue. Lue ennen äänitteiden tekoa [aanitteet-palvelussa.md](aanitteet-palvelussa.md): yhteys Macilta, avaimen käsittely, palvelun ominaisuudet ja kielto sammuttaa Rooliharjoittelun käyttämää palvelua.
 
 ## Tilanne
 
@@ -14,7 +16,7 @@ Tämä ohje on tarkoitettu Claude Code -istunnolle, joka tuottaa toisessa projek
 
 1. **Älä kopioi mallia, Python-ympäristöä tai skriptejä omaan projektiisi.** Viittaa niihin absoluuttisilla poluilla (paikallinen käyttö) tai kutsu puhepalvelua (palvelinkäyttö, katso alla). Kopio jäisi jälkeen, kun malli hienosäädetään.
 2. **Älä muokkaa kansiota `/Users/jkojo22/Koodausprojektit/Kielimallit/f5-fi`.** Jos tarvitset muutoksen, kerro siitä käyttäjälle. Muutokset tehdään f5-fi-projektin omassa istunnossa ja testataan kuuntelemalla.
-3. **Ääni ja malli pysyvät käyttäjän hallinnassa:** omalla koneella tai Oulun yliopiston palvelimella, ja niitä käytetään vain opetukseen ja tutkimukseen: erillisissä projekteissa ensisijaisesti Oulun yliopiston opetus- ja tutkimushankkeissa, muissa tapauksissa kysy ensin käyttäjältä (katso [Käyttö Oulun yliopiston projekteissa ja palvelimella](#käyttö-oulun-yliopiston-projekteissa-ja-palvelimella)). Älä julkaise painoja, viitenäytteitä tai kuuntelusivuja verkkoon, älä myöskään Artifactina, äläkä tee puhepalvelusta yleisesti kutsuttavaa. Tuotetun puheen julkaiseminen verkkoon vaatii käyttäjän luvan ja merkinnän tekoälyn tuottamaksi. Perusmallin lisenssi on CC BY-NC, joten kaupallinen käyttö ei ole sallittua.
+3. **Ääni ja malli pysyvät käyttäjän hallinnassa:** omalla koneella tai Oulun yliopiston palvelimella. Äänitteet tuotetaan ensisijaisesti yliopiston palvelimella (Lehmuksen puhepalvelu) ja omalla koneella vain varalla, katso [aanitteet-palvelussa.md](aanitteet-palvelussa.md). Ääniä ja malleja käytetään vain opetukseen ja tutkimukseen: erillisissä projekteissa ensisijaisesti Oulun yliopiston opetus- ja tutkimushankkeissa, muissa tapauksissa kysy ensin käyttäjältä (katso [Käyttö Oulun yliopiston projekteissa ja palvelimella](#käyttö-oulun-yliopiston-projekteissa-ja-palvelimella)). Älä julkaise painoja, viitenäytteitä tai kuuntelusivuja verkkoon, älä myöskään Artifactina, äläkä tee puhepalvelusta yleisesti kutsuttavaa. Valdemarin mallia ja viitteitä ei viedä julkisiin repositorioihin tai dokumentteihin, eikä puhujien henkilöllisyyttä kirjoiteta mihinkään. Tuotetun puheen julkaiseminen verkkoon vaatii käyttäjän luvan ja merkinnän tekoälyn tuottamaksi. Perusmallin lisenssi on CC BY-NC, joten kaupallinen käyttö ei ole sallittua.
 4. **Kuuntelu ratkaisee.** Pyydä käyttäjää kuuntelemaan tulos. Whisperin pisteet kertovat vain, puuttuuko sanoja tai onko niitä liikaa. Painotusta, sävyä, intonaatiota tai yksisanaisia repliikkejä ne eivät arvioi: kun samasta lauseesta tehtiin kahdeksan ottoa eri siemenillä, lähes kaikkien pisteet olivat 1,0, vaikka käyttäjä kelpuutti niistä vain yhden.
 5. **Kysy ennen kuin asennat mitään** f5-fi:n ympäristöön tai omaan projektiisi.
 
@@ -31,7 +33,7 @@ Tämä ohje on tarkoitettu Claude Code -istunnolle, joka tuottaa toisessa projek
 
 Valdemarin viitteitä ei ole kokeiltu aikuisten mallilla eikä päinvastoin. Palvelu valitsee mallin äänen mukaan, joten älä yhdistä niitä itse.
 
-**Palvelinkäytössä (Lehmus) projekti ei kopioi mallia eikä ympäristöä, vaan kutsuu puhepalvelua HTTP:llä.** Kuvaus on tiedostossa [palvelin-lehmus.md](palvelin-lehmus.md). Lyhyesti:
+**Palvelinkäytössä (Lehmus) projekti ei kopioi mallia eikä ympäristöä, vaan kutsuu puhepalvelua HTTP:llä.** Kuvaus on tiedostossa [palvelin-lehmus.md](palvelin-lehmus.md), ja äänitteiden tuottaminen palvelussa Macilta on kuvattu tiedostossa [aanitteet-palvelussa.md](aanitteet-palvelussa.md). Lyhyesti:
 
 - Osoite on tiedostossa `~/.f5-palvelu/osoite.json` (`{"url", "job", "started"}`) ja avain tiedostossa `~/.f5-palvelu/avain`. Avain vaihtuu joka käynnistyksellä: lue molemmat uudelleen, kun yhteys katkeaa, ja yritä kerran. Jos tiedostoa ei ole, palvelu ei ole käynnissä.
 - `GET /health` → `{"ok", "voices", "queue"}`. `POST /synthesize` (`Authorization: Bearer <avain>`, runko `{"voice", "clip", "text", "seed"}`) → mono-WAV, 16 bit, 24 kHz. Virheet ovat JSON-muodossa `{"error": ...}`: 401 avain, 400 tuntematon ääni tai viite tai virheellinen pyyntö, 503 + `Retry-After`, kun jono on täynnä.
@@ -150,6 +152,8 @@ for nimi, teksti in lauseet:
 Luettelossa ja-sana voi tarvita pidemmän välin kuin mikään siemen antaa. Silloin auttoi pilkku ennen ja-sanaa mallin tekstissä yhdessä siemenvalinnan kanssa: "tekoäly voi luonnostella, ideoida, ja haastaa." (siemen 8). Pilkku ei kuulu näytettävään tekstiin.
 
 ## Nopeus ja tuloste
+
+Nämä luvut koskevat paikallista synteesiä, joka on varalla. Ensisijaisesti äänitteet tuotetaan puhepalvelussa.
 
 - Laite on M3-Macin MPS. Mallin lataus kestää noin 30 sekuntia ja lyhyen lauseen tuottaminen 10–25 sekuntia. Minuutin luenta kolmella ehdokkaalla kestää noin 9–10 minuuttia, joten aja pitkät tekstit taustalla.
 - Valitsin `--nfe 16` tekee tuottamisesta noin kaksi kertaa nopeampaa, mutta laadusta ei ole tehty kuuntelukoetta.

@@ -2,6 +2,8 @@
 
 Suomenkielinen F5-TTS-puhesynteesimalli, jota käytetään useissa projekteissa. Tavoitteena on hienosäätää malli omalla äänellä.
 
+**Äänitteet tuotetaan Lehmuksen puhepalvelussa aina, kun siihen saadaan yhteys (linjaus 11.12.2026).** Paikallinen synteesi Macilla on varalla. Katso [docs/aanitteet-palvelussa.md](docs/aanitteet-palvelussa.md).
+
 ## Kansiot
 
 | Kansio | Sisältö |
@@ -9,7 +11,7 @@ Suomenkielinen F5-TTS-puhesynteesimalli, jota käytetään useissa projekteissa.
 | `base/` | Alkuperäinen malli, jota ei muuteta: `model_commonvoice_fi_librivox_fi_vox_populi_fi_20250323/` (painot `model_last_20250323.safetensors`, `vocab.txt` ja mallin mukana tullut viiteäänite). |
 | `base-voxcpm2/` | Vaihtoehtoinen perusmalli VoxCPM2 (Apache-2.0), katso [Vaihtoehtoinen perusmalli](#vaihtoehtoinen-perusmalli-voxcpm2). |
 | `data/` | Omat äänitteet ja litteroinnit hienosäätöä varten. Alkuperäiset äänitteet tallennetaan kansioon `data/raw/`. Kansio ei kuulu versionhallintaan. |
-| `docs/` | [Nauhoitusohje](docs/nauhoitusohje.md) ja [lukulauseet](docs/lukulauseet.md) oman äänen nauhoittamiseen. [Ääntämishavainnot](docs/aantamishavainnot.md) kuuntelukokeista ja ehdotetut moduulimuutokset. |
+| `docs/` | [Nauhoitusohje](docs/nauhoitusohje.md) ja [lukulauseet](docs/lukulauseet.md) oman äänen nauhoittamiseen. [Ääntämishavainnot](docs/aantamishavainnot.md) kuuntelukokeista ja ehdotetut moduulimuutokset. [Äänitteet puhepalvelussa](docs/aanitteet-palvelussa.md). |
 | `checkpoints/` | Hienosäädetyt mallin versiot. |
 | `scripts/` | Datan valmistelu, hienosäätö ja puheen tuottaminen. |
 | `slurm/` | Puhepalvelun asennus ja ajo GPU-klusterissa Slurm-työnä, katso [docs/palvelin-lehmus.md](docs/palvelin-lehmus.md). Palvelun koodi on `scripts/serve.py`. |
@@ -29,6 +31,8 @@ brew install libvoikko
 Koneella ei ole FFmpegiä. Siksi `scripts/f5fi.py` lukee viiteäänitteet soundfile-kirjastolla torchaudion sijaan, joten viiteäänitteiden pitää olla WAV-muodossa. Vokooderi (charactr/vocos-mel-24khz) on ladattu valmiiksi välimuistiin `~/.cache/huggingface`, ja skripti toimii ilman verkkoyhteyttä.
 
 ## Puheen tuottaminen
+
+Tämä luku kuvaa paikallisen synteesin Macilla. Se on varalla: kun puhepalveluun saadaan yhteys, äänitteet tuotetaan siellä ([docs/aanitteet-palvelussa.md](docs/aanitteet-palvelussa.md)).
 
 ```bash
 .venv/bin/python scripts/speak.py "Tekstiä puheeksi." --out puhe.wav

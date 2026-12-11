@@ -2,6 +2,8 @@
 
 F5-fi-malli ajetaan palveluna yliopiston GPU-klusterissa (Lehmus, A30 24 Gt) Slurm-työnä. Rooliharjoittelu hakee sieltä lyhyitä puhepurskeita reaaliajassa, ja omat erä-ajot voivat käyttää samaa palvelua matalammalla prioriteetilla.
 
+**Kaikki äänitteet, esimerkiksi videoiden puhe, tuotetaan tällä palvelulla aina, kun siihen saadaan yhteys (linjaus 11.12.2026).** Yhteys Macilta, palvelun ominaisuudet ja avoimet kohdat ovat tiedostossa [aanitteet-palvelussa.md](aanitteet-palvelussa.md). Älä sammuta Rooliharjoittelun käynnissä olevaa palvelua (`slurm/stop.sh`, `scancel`) äänitteiden takia.
+
 ```
 Rooliharjoittelu ──lukee──> ~/.f5-palvelu/osoite.json, avain  <──kirjoittaa── serve.py (sbatch-työ, A30)
         │                                                                       │ portinvartija: jono, lauseet
@@ -157,5 +159,5 @@ Palvelussa on myös laajempi rajapinta, jota Rooliharjoittelun sopimus ei vaadi:
 
 - **Valdemar** (lapsen ääni) ja **Justiina2** on lisätty tiedostoon `AANI-JA-MALLI.md` (24.11.2026), ja siinä on erikseen mainittu, että äänet ja mallit saa käyttää ja ajaa yliopiston palvelimilla Oulun yliopiston opetus- ja tutkimusprojekteissa. Selvitä silti, kuka yliopistolla vastaa äänitteiden ja mallien säilytyksestä (ääni on henkilötietoa) ja ketkä palvelimella pääsevät niihin käsiksi.
 - Mallin painot ovat CC BY-NC: palvelu on vain opetus- ja tutkimuskäyttöön, ei ulkopuolisille.
-- Ohjeen `docs/kaytto-muissa-projekteissa.md` sääntö 3 on päivitetty: ääni ja malli pysyvät käyttäjän hallinnassa omalla koneella tai yliopiston palvelimella, ja ulkoisille Oulun yliopiston projekteille on oma osio.
+- Ohjeen `docs/kaytto-muissa-projekteissa.md` sääntö 3 on päivitetty: ääni ja malli pysyvät käyttäjän hallinnassa omalla koneella tai yliopiston palvelimella, äänitteet tuotetaan ensisijaisesti palvelussa (11.12.2026), ja ulkoisille Oulun yliopiston projekteille on oma osio.
 - Avaimet ovat vain käyttäjän luettavissa (600), eikä niitä kirjoiteta lokiin eikä repoon (`.gitignore`). Rajapintaa ei saa avata klusterin ulkopuolelle: oman äänen kloonaus kenen tahansa kutsuttavaksi on väärinkäytön riski.
