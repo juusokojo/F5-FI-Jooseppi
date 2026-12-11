@@ -6,3 +6,4 @@
 - Valdemarin mallia ja viitteitä ei viedä julkisiin repositorioihin tai dokumentteihin, eikä minkään äänen puhujan henkilöllisyyttä kirjoiteta mihinkään.
 - Julkaistussa tai esitetyssä puheessa mainitaan, että se on tekoälyn tuottamaa ([AANI-JA-MALLI.md](AANI-JA-MALLI.md)).
 - Muiden projektien ohje: [docs/kaytto-muissa-projekteissa.md](docs/kaytto-muissa-projekteissa.md). Palvelimen ohje: [docs/palvelin-lehmus.md](docs/palvelin-lehmus.md).
+- **Lehmus-delegointi on käytössä (päätös 11.12.2026, vaihtoehto C):** kaavamaiset skriptien liitokset delegoidaan aliagentille `tyonjohtaja` (`.tasks/T-xxx.md`, ohjeet `AGENTS.md`). Ytimet (esim. `scripts/palvelu.py`) ja testit tekee Claude.

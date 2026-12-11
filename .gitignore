@@ -21,3 +21,6 @@ slurm/voices.json
 slurm/*.log
 f5fi-*.log
 avaimet*.json
+
+# Lehmus-delegoinnin lokit
+.tasks/log/
