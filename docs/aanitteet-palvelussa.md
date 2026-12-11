@@ -8,9 +8,16 @@ Tämä ohje koskee kaikkia, jotka tuottavat F5-fi-äänillä äänitteitä: täm
 
 **Paikallinen synteesi on varalla.** Käytä sitä vain, kun
 
-- palvelu ei ole käynnissä (Lehmuksessa ei ole tiedostoa `~/.f5-palvelu/osoite.json`, tai `GET /health` ei vastaa `"ok": true`), tai
 - palveluun ei saada yhteyttä (SSH ei toimi, tunneli ei aukea tai pyynnöt eivät mene perille), tai
 - tarvitset ominaisuutta, jota palvelu ei vielä tue (katso [Mitä palvelu tukee](#mitä-palvelu-tukee)). Kerro silloin käyttäjälle, miksi tuotit äänitteen paikallisesti.
+
+**Jos palvelu ei ole käynnissä, sen saa käynnistää äänitteitä varten (omistajan päätös 11.12.2026).** Tarkista ensin, ettei palvelua ole käynnissä tai jonossa (`squeue -u $USER --name=f5fi-puhe`). Jos ei ole, käynnistä se Lehmuksessa samalla komennolla kuin Rooliharjoittelun käynnistyspainike:
+
+```bash
+cd ~/F5-FI-Jooseppi && sbatch --reservation=rooliharjoittelu-sovellus --partition=normal --time=08:00:00 --cpus-per-task=2 --mem=16G slurm/serve.sbatch
+```
+
+Odota, että `~/.f5-palvelu/osoite.json` ilmestyy (mallien lataus kestää muutaman minuutin). Palvelu sammuu itsestään, kun puhetta ei ole tuotettu 30 minuuttiin, joten sitä ei tarvitse sammuttaa jälkikäteen. Rooliharjoittelu voi käyttää samaa palvelua sillä välin.
 
 Palvelu on kuvattu tiedostossa [palvelin-lehmus.md](palvelin-lehmus.md) (Slurm-työ `slurm/serve.sbatch`, asiakas `scripts/puhepalvelu_client.py`).
 
@@ -20,8 +27,7 @@ Palvelu on kuvattu tiedostossa [palvelin-lehmus.md](palvelin-lehmus.md) (Slurm-t
 
 - **Älä aja `slurm/stop.sh`:ta äläkä `scancel`-komentoa äänitteiden takia,** et ennen etkä jälkeen. `stop.sh` sammuttaa kaikki käyttäjän `f5fi-puhe`-työt, myös Rooliharjoittelun käynnissä olevan palvelun, ja käynnissä oleva harjoitus menettää äänensä.
 - Palvelua ei tarvitse sammuttaa äänitteiden jälkeen. Se sammuu itsestään, kun puhetta ei ole tuotettu 30 minuuttiin.
-- Älä käynnistä toista palvelua (`sbatch slurm/serve.sbatch`) rinnalle. Uusi työ ottaisi osoitteen ja vaihtaisi avaimen Rooliharjoittelulta kesken käytön.
-- Jos palvelu ei ole käynnissä, älä käynnistä sitä omin päin pelkkiä äänitteitä varten. Kysy käyttäjältä, tai tuota äänitteet paikallisesti (katso avoimet kohdat).
+- Älä käynnistä toista palvelua, jos yksi on jo käynnissä tai jonossa. Uusi työ ottaisi osoitteen ja vaihtaisi avaimen Rooliharjoittelulta kesken käytön.
 - **Käytä erä-avainta** (Lehmuksessa `~/.f5-palvelu/avaimet.json`, kenttä `batch`), jos se on olemassa. Erä-avaimen lauseet jonottavat Rooliharjoittelun lauseiden takana, joten äänitteet eivät hidasta harjoitusta. Erä-avaimella jono on pidempi (64 lausetta) ja yksi pyyntö saa olla 5 000 merkkiä. Rooliharjoittelun avaimella (`avain`) pyyntö saa olla enintään 600 merkkiä ja neljä lausetta, ja äänitteet kilpailisivat samasta lyhyestä jonosta harjoituksen kanssa.
 
 ## Avain
@@ -98,8 +104,7 @@ Näitä ei ole toteutettu. Ne toteutetaan vasta, kun omistaja on hyväksynyt ne.
 3. **Ehdokasvalinta palvelussa:** Whisper GPU:lla palvelimessa, tai Whisper-valinta Macilla palvelun tuottamista otoista.
 4. **Pitkän tekstin luku palvelussa:** kappaletauot, lausekohtaiset tiedostot, litteroinnit ja kuuntelusivu kuten `read_text.py`:ssä.
 5. **Taukojen lyhennys, raakateksti ja omat viitteet** palvelun kautta.
-6. **Saako palvelun käynnistää pelkkiä äänitteitä varten,** kun Rooliharjoittelu ei käytä sitä, ja kuka sen silloin tekee.
-7. **Viitteiden oletussiemenet** kuunnellaan uudelleen palvelimella, koska siemenet eivät siirry Macilta.
+6. **Viitteiden oletussiemenet** kuunnellaan uudelleen palvelimella, koska siemenet eivät siirry Macilta.
 
 ## Käyttöehdot
 
