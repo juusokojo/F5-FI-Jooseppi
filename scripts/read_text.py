@@ -8,6 +8,8 @@ split into sentences and each is synthesized on its own. Dialogue dashes are dro
 the paragraph during which the reading passes that length; --paragraphs N reads exactly the first N paragraphs, which
 is how a later model reads the same passage for comparison. The run is written to <out>/lukeminen.wav, its text and
 settings to <out>/asetukset.json, and per-sentence takes to <out>/lauseet/.
+
+Speech is produced by Lehmus's speech service whenever a connection can be made; --paikallinen forces the local model.
 """
 import argparse
 import html
@@ -19,6 +21,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import f5fi
+import palvelu
 
 import numpy as np
 import soundfile as sf
@@ -55,6 +58,7 @@ def main():
     ap.add_argument("--candidates", type=int, default=3)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--max-pause", type=float, help="shorten pauses inside each sentence to at most this (e.g. 0.15)")
+    palvelu.lisaa_valitsin(ap)
     args = ap.parse_args()
     args.ckpt = f5fi.resolve_ckpt(args.ckpt)
 
@@ -66,7 +70,7 @@ def main():
     if args.paragraphs:
         paras = paras[: args.paragraphs]
 
-    tts = f5fi.load_model(args.ckpt)
+    tausta = palvelu.valitse_tausta(args.ref, paikallinen=args.paikallinen, ckpt=args.ckpt)
     pieces, rows, total, sr, n_para = [], [], 0.0, None, 0
     t_start = time.monotonic()
     for p_i, para in enumerate(paras):
@@ -79,8 +83,8 @@ def main():
                 total += SENTENCE_PAUSE_S
             name = f"k{p_i + 1:02d}_l{s_i + 1:02d}"
             path = os.path.join(args.out, "lauseet", name + ".wav")
-            res = f5fi.synthesize(tts, args.ref, ref_text, sent, path, seed=args.seed, candidates=args.candidates,
-                                  max_pause=args.max_pause)
+            res = tausta.synthesize(args.ref, ref_text, sent, path, seed=args.seed, candidates=args.candidates,
+                                    max_pause=args.max_pause)
             wave, sr = sf.read(path, dtype="float32")
             pieces.append(("wave", wave))
             total += len(wave) / sr
@@ -97,7 +101,8 @@ def main():
     sf.write(os.path.join(args.out, "lukeminen.wav"), audio, sr)
     settings = {"text_file": os.path.relpath(args.text, f5fi.ROOT), "paragraphs": n_para,
                 "ref": os.path.relpath(args.ref, f5fi.ROOT), "ckpt": os.path.relpath(args.ckpt, f5fi.ROOT),
-                "seed": args.seed, "candidates": args.candidates, "sentence_pause_s": SENTENCE_PAUSE_S,
+                "tausta": tausta.nimi, "seed": args.seed, "candidates": args.candidates,
+                "sentence_pause_s": SENTENCE_PAUSE_S,
                 "paragraph_pause_s": PARAGRAPH_PAUSE_S, "ref_pad_ms": f5fi.REF_PAD_MS, "tail_s": f5fi.TAIL_S,
                 "nfe": f5fi.NFE, "max_pause": args.max_pause, "length_s": round(len(audio) / sr, 1), "sentences": rows}
     with open(os.path.join(args.out, "asetukset.json"), "w", encoding="utf-8") as f:
@@ -107,7 +112,8 @@ def main():
     page = f"""<!doctype html><html lang="fi"><head><meta charset="utf-8"><title>Lukunäyte</title>
 <style>body{{font:16px/1.5 system-ui,sans-serif;max-width:46em;margin:2em auto;padding:0 1em}}
 audio{{width:100%}}p{{margin:.6em 0}}.meta{{color:#666;font-size:14px}}</style></head><body>
-<h1>Lukunäyte</h1><p class="meta">Malli: {html.escape(settings['ckpt'])}<br>Viite: {html.escape(settings['ref'])}<br>
+<h1>Lukunäyte</h1><p class="meta">Malli: {html.escape(settings['ckpt'])}<br>Tuotettu: {html.escape(settings['tausta'])}<br>
+Viite: {html.escape(settings['ref'])}<br>
 Pituus {settings['length_s']} s, {len(rows)} lausetta, {n_para} kappaletta tiedostosta {html.escape(settings['text_file'])}</p>
 <audio controls src="lukeminen.wav"></audio><h2>Teksti</h2>{text_html}</body></html>"""
     with open(os.path.join(args.out, "index.html"), "w", encoding="utf-8") as f:

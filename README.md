@@ -32,7 +32,7 @@ Koneella ei ole FFmpegiä. Siksi `scripts/f5fi.py` lukee viiteäänitteet soundf
 
 ## Puheen tuottaminen
 
-Tämä luku kuvaa paikallisen synteesin Macilla. Se on varalla: kun puhepalveluun saadaan yhteys, äänitteet tuotetaan siellä ([docs/aanitteet-palvelussa.md](docs/aanitteet-palvelussa.md)).
+`speak.py`, `read_text.py` ja `kohtausaanet.py` tuottavat puheen Lehmuksen puhepalvelussa, kun siihen saadaan yhteys, ja muuten paikallisesti Macilla (`scripts/palvelu.py`, [docs/aanitteet-palvelussa.md](docs/aanitteet-palvelussa.md)). `--paikallinen` pakottaa paikallisen synteesin. Tämä luku kuvaa asetukset, jotka ovat samat molemmissa.
 
 ```bash
 .venv/bin/python scripts/speak.py "Tekstiä puheeksi." --out puhe.wav

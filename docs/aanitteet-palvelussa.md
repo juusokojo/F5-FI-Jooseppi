@@ -21,6 +21,21 @@ Odota, että `~/.f5-palvelu/osoite.json` ilmestyy (mallien lataus kestää muuta
 
 Palvelu on kuvattu tiedostossa [palvelin-lehmus.md](palvelin-lehmus.md) (Slurm-työ `slurm/serve.sbatch`, asiakas `scripts/puhepalvelu_client.py`).
 
+## Automaattinen valinta (11.12.2026)
+
+`speak.py`, `read_text.py` ja `kohtausaanet.py` noudattavat linjausta itse moduulin `scripts/palvelu.py` avulla. Komennot ovat samat kuin ennen:
+
+1. Skripti ottaa SSH-yhteyden Lehmukseen (`lehmus-login1.oulu.fi`, muun osoitteen voi antaa ympäristömuuttujalla `F5_LEHMUS`). Yhteys toimii ilman salasanaa, kun Macin julkinen SSH-avain on Lehmuksen tiedostossa `~/.ssh/authorized_keys`.
+2. Jos palvelua ei ole käynnissä eikä jonossa, skripti käynnistää sen GPU-varaukseen ja odottaa enintään 20 minuuttia, että se on valmis. Käynnissä olevaa palvelua se ei koskaan sammuta eikä käynnistä toista rinnalle.
+3. Skripti avaa tunnelin palvelun solmuun ja lukee erä-avaimen muistiin. Avain ei näy ruudulla, komentorivillä eikä tiedostoissa.
+4. Viite valitaan nimen perusteella: paikallinen viite `data/viite/v3/viite_selitys_2.wav` vastaa palvelun viitettä `viite_selitys_2`. Jos palvelussa ei ole samannimistä viitettä, puhe tuotetaan paikallisesti.
+5. Ehdokasvalinta (`--candidates 3`) toimii kuten ennenkin: palvelu tekee otot siemenillä 1, 2 ja 3, ja Macin Whisper valitsee niistä parhaan. Taukojen lyhennys (`--max-pause`, `--longest-pause`) tehdään Macilla valmiille äänelle.
+6. Jos yhteyttä ei saada, skripti tuottaa puheen paikallisesti ja kertoo syyn rivillä `[puhepalvelu] …`. Jos yhteys katkeaa kesken, loput lauseet tuotetaan paikallisesti.
+
+Paikallisen synteesin voi pakottaa valitsimella `--paikallinen` tai ympäristömuuttujalla `F5_PAIKALLINEN=1`. Skripti käyttää paikallista synteesiä myös silloin, kun pyydetään asetusta, jota palvelu ei tue (taulukko alla), ja kertoo sen. `read_text.py` kirjaa käytetyn taustan tiedostoon `asetukset.json` ja `kohtausaanet.py` tiedostoon `ajoitus.json` (kenttä `tausta`). Yhteyden voi kokeilla komennolla `.venv/bin/python -I scripts/palvelu.py`.
+
+Alla olevat käsin tehtävät tavat ovat tarpeen vain skripteille, joissa automaattista valintaa ei vielä ole (`dialogue.py`).
+
 ## Älä sammuta palvelua äänitteiden takia
 
 Äänitteet tehdään **samalla palvelulla, jota Rooliharjoittelu-sovellus käyttää** (GPU-varaus `rooliharjoittelu-sovellus`). Siksi:
@@ -84,27 +99,27 @@ Palvelun viitteet saa selville rajapinnasta `GET /voices` (avain vaaditaan) tai 
 | Tekstin korjaukset (`f5fi.py`: pieni alkukirjain, rajageminaatio Voikolla, kaksoispisteen jako) | Kyllä | Palvelu tekee ne itse. Lähetä tavallista kirjoitettua suomea, luvut sanoina. Käsin tehdyt kirjoitusasukorjaukset toimivat kuten paikallisesti |
 | Lauseiksi jako ja 0,3 s tauko lauseiden välissä | Kyllä | Yksi pyyntö palauttaa yhden WAV-tiedoston |
 | Siemen (`--seed`) | Kyllä, kenttä `seed` | Macilla hyväksytty siemen antaa palvelimella todennäköisesti eri oton (MPS vs. CUDA). Kuuntele uudelleen |
-| Siemenvalinta (`--seeds 4-11`) ja kuuntelusivu | Osittain | Ottoja voi tehdä pyytämällä samaa tekstiä eri siemenillä, mutta kuuntelusivua ja `siemenet.json`-tiedostoa ei tehdä |
-| Ehdokasvalinta Whisperillä (`--candidates 3`) | **Ei** | `mlx-whisper` toimii vain Macilla. Palvelu tekee yhden oton |
-| Pitkä teksti (`read_text.py`) | Osittain | Erä-avaimella enintään 5 000 merkkiä pyyntöä kohden. Kappaletaukoa (0,7 s), `--until-s`- ja `--paragraphs`-valintoja, lausekohtaisia tiedostoja, `asetukset.json`-tiedostoa Whisper-litterointeineen ja kuuntelusivua ei ole. Kappaleet voi pyytää erikseen ja liittää yhteen |
-| Oma viite (`--ref`, `--ref-text`) tai `f5fi.DEFAULT_REF` | **Ei** | Vain palvelun rekisterissä olevat viitteet (`clip`). Uusi viite lisätään rekisteriin (`slurm/voices.json`) Lehmuksessa |
-| Taukojen lyhennys (`--max-pause`, `--longest-pause`) | **Ei** | |
-| Raakateksti ilman korjauksia (`--raw`) | **Ei** | |
+| Siemenvalinta (`--seeds 4-11`) ja kuuntelusivu | Paikallisesti | `speak.py --seeds` tekee otot Macilla. Palvelusta ottoja voisi pyytää eri siemenillä, mutta kuuntelusivua ei vielä tehdä |
+| Ehdokasvalinta Whisperillä (`--candidates 3`) | Kyllä, automaattisesti | Palvelu tekee otot, Macin Whisper (`mlx-whisper`) valitsee |
+| Pitkä teksti (`read_text.py`) | Kyllä, automaattisesti | Skripti pyytää lauseet yksi kerrallaan ja tekee kappaletauot, lausekohtaiset tiedostot, `asetukset.json`-tiedoston ja kuuntelusivun Macilla kuten ennenkin |
+| Oma viite (`--ref`) tai `f5fi.DEFAULT_REF` | Jos samanniminen viite on palvelussa | Muuten paikallisesti. Uusi viite lisätään rekisteriin (`slurm/voices.json`) Lehmuksessa. `--ref-text` ohjaa aina paikalliseen synteesiin |
+| Taukojen lyhennys (`--max-pause`, `--longest-pause`) | Kyllä, automaattisesti | Tehdään Macilla valmiille äänelle. Kaksoispisteen kohdalla tulos voi poiketa paikallisesta, koska palvelu liittää osat itse |
+| Raakateksti ilman korjauksia (`--raw`), `--speed`, `--tail`, `--ref-pad-ms` | **Ei** | Paikallisesti |
 | Askelmäärä (`--nfe`) | Ei `/synthesize`-rajapinnassa | Laajempi `/speak`-rajapinta ottaa `nfe`:n erä-avaimella (testattu vain valetaustalla) |
-| Videoiden kohtausäänet ja vuoropuhelut (`kohtausaanet.py`, `dialogue.py`) | **Ei suoraan** | Skriptit tuottavat puheen paikallisesti. Palveluvalintaa niissä ei ole |
-| `speak.py`, `read_text.py` ja `f5fi.synthesize` palvelun kautta | **Ei suoraan** | Skripteissä ei ole palveluvalintaa. Käytä toistaiseksi curlia tai `puhepalvelu_client.py`:tä |
+| Videoiden kohtausäänet (`kohtausaanet.py`) | Kyllä, automaattisesti | Äänenvoimakkuus ja ajoitus Whisperillä tehdään Macilla kuten ennenkin |
+| Vuoropuhelut (`dialogue.py`) | **Ei vielä** | Skripti on toisen istunnon työn alla. Liitetään, kun se on commitoitu |
+| `speak.py` | Kyllä, automaattisesti | |
+| Pythonista (`f5fi.synthesize`) | `palvelu.valitse_tausta(ref).synthesize(...)` | Katso `scripts/palvelu.py`:n alku |
 | Tuloste | Sama | Mono-WAV, 24 kHz, 16 bit |
 
 ## Avoimet kohdat
 
 Näitä ei ole toteutettu. Ne toteutetaan vasta, kun omistaja on hyväksynyt ne.
 
-1. **Palveluvalinta paikallisiin skripteihin** (`speak.py`, `read_text.py`, `kohtausaanet.py`, `dialogue.py`): skripti käyttäisi palvelua, kun siihen saadaan yhteys, ja siirtyisi muuten paikalliseen synteesiin. Ilman tätä linjausta noudatetaan käsin.
+1. **Palveluvalinta `dialogue.py`:hin,** kun skripti on commitoitu.
 2. **Erä-avain asiakkaaseen:** `puhepalvelu_client.py` käyttää vain Rooliharjoittelun avainta (`avain`). Erä-avaimen valinta puuttuu.
-3. **Ehdokasvalinta palvelussa:** Whisper GPU:lla palvelimessa, tai Whisper-valinta Macilla palvelun tuottamista otoista.
-4. **Pitkän tekstin luku palvelussa:** kappaletauot, lausekohtaiset tiedostot, litteroinnit ja kuuntelusivu kuten `read_text.py`:ssä.
-5. **Taukojen lyhennys, raakateksti ja omat viitteet** palvelun kautta.
-6. **Viitteiden oletussiemenet** kuunnellaan uudelleen palvelimella, koska siemenet eivät siirry Macilta.
+3. **Siemenvalinta (`--seeds`) ja raakateksti (`--raw`)** palvelun kautta.
+4. **Viitteiden oletussiemenet** kuunnellaan uudelleen palvelimella, koska siemenet eivät siirry Macilta.
 
 ## Käyttöehdot
 

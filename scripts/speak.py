@@ -4,9 +4,14 @@
     .venv/bin/python scripts/speak.py "Tekstiä." --ref oma.wav --ref-text "Mitä viitteessä sanotaan." --out puhe.wav
     .venv/bin/python scripts/speak.py "Tekstiä." --seeds 4-11 --out kansio/
 
+Speech is made on Lehmus's speech service whenever it can be reached and has the reference (docs/aanitteet-palvelussa.md),
+otherwise locally on the Mac; --paikallinen forces local synthesis. The service does not do everything (e.g. --nfe,
+--raw), and for such settings local synthesis is used and the reason printed.
+
 --seeds makes one take per seed into the folder --out and a local listening page kansio/index.html for choosing
 stress and intonation by ear (f5fi.seed_takes). Run it again with another text and the same folder to add a
-sentence to the same page; takes that already exist are not made again.
+sentence to the same page; takes that already exist are not made again. Seed selection is always local, so the model
+is loaded locally in this branch.
 
 Without --ref, the recommended reference f5fi.DEFAULT_REF is used, and without --ckpt the recommended
 fine-tuned model f5fi.FINETUNED_CKPT (--ckpt base for the base model, or a path to another checkpoint). Text normalization and inference fixes are in f5fi.py.
@@ -18,6 +23,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import f5fi
+import palvelu
 
 
 def main():
@@ -41,6 +47,7 @@ def main():
     ap.add_argument("--name", help="with --seeds: file name prefix (default lause01, lause02, ...)")
     ap.add_argument("--no-whisper", action="store_true", help="with --seeds: no Whisper note per take")
     ap.add_argument("--force", action="store_true", help="with --seeds: make existing takes again")
+    palvelu.lisaa_valitsin(ap)
     args = ap.parse_args()
     args.ckpt = f5fi.resolve_ckpt(args.ckpt)
     if args.seeds and args.candidates > 1:
@@ -59,10 +66,11 @@ def main():
         with open(os.path.splitext(args.ref)[0] + ".txt", encoding="utf-8") as f:
             ref_text = f.read().strip()
 
-    t0 = time.time()
-    tts = f5fi.load_model(args.ckpt, ref_pad_ms=args.ref_pad_ms)
-    t1 = time.time()
     if seeds:
+        print("[puhepalvelu] paikallinen synteesi: siemenvalinta (--seeds) tehdään paikallisesti", file=sys.stderr)
+        t0 = time.time()
+        tts = f5fi.load_model(args.ckpt, ref_pad_ms=args.ref_pad_ms)
+        t1 = time.time()
         entry = f5fi.seed_takes(tts, args.ref, ref_text, args.text, args.out, seeds, name=args.name,
                                 whisper=not args.no_whisper, force=args.force, ckpt=args.ckpt, nfe=args.nfe,
                                 speed=args.speed, tail_s=args.tail, normalize=not args.raw,
@@ -74,11 +82,31 @@ def main():
             print(f"  siemen {t['seed']:>2}: {t['file']}" + (f"  Whisper: {t['whisper']}" if "whisper" in t else ""))
         print(f"kuuntelusivu: {os.path.join(args.out, f5fi.SEEDS_PAGE)}")
         return
-    res = f5fi.synthesize(tts, args.ref, ref_text, args.text, args.out, nfe=args.nfe, speed=args.speed,
-                          seed=args.seed, tail_s=args.tail, normalize=not args.raw, candidates=args.candidates,
-                          max_pause=args.max_pause, longest_pause=args.longest_pause)
+
+    ei_palvelu = []
+    if args.ref_text is not None:
+        ei_palvelu.append("--ref-text")
+    if args.raw:
+        ei_palvelu.append("--raw")
+    if args.nfe != f5fi.NFE:
+        ei_palvelu.append("--nfe")
+    if args.speed != 1.0:
+        ei_palvelu.append("--speed")
+    if args.tail != f5fi.TAIL_S:
+        ei_palvelu.append("--tail")
+    if args.ref_pad_ms != f5fi.REF_PAD_MS:
+        ei_palvelu.append("--ref-pad-ms")
+    syy = f"palvelu ei tue asetuksia {', '.join(ei_palvelu)}" if ei_palvelu else None
+    tausta = palvelu.valitse_tausta(args.ref, paikallinen=args.paikallinen, syy=syy, ckpt=args.ckpt,
+                                    ref_pad_ms=args.ref_pad_ms)
+    lisa = {}
+    if tausta.nimi == "paikallinen":  # the service takes only the shared settings
+        lisa = {"nfe": args.nfe, "speed": args.speed, "tail_s": args.tail, "normalize": not args.raw}
+    t0 = time.time()
+    res = tausta.synthesize(args.ref, ref_text, args.text, args.out, seed=args.seed, candidates=args.candidates,
+                            max_pause=args.max_pause, longest_pause=args.longest_pause, **lisa)
     t2 = time.time()
-    print(f"{args.out}  (laite {tts.device}, lataus {t1 - t0:.1f} s, synteesi {t2 - t1:.1f} s)")
+    print(f"{args.out}  (laite {tausta.laite}, synteesi {t2 - t0:.1f} s)")
     if res.text != args.text:
         print(f"mallille: {res.text}")
     for seed, sc, heard in res.takes:

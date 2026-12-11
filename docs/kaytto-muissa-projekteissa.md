@@ -2,7 +2,7 @@
 
 Tämä ohje on tarkoitettu Claude Code -istunnolle, joka tuottaa toisessa projektissa suomenkielistä puhetta F5-fi-mallin äänillä (Jooseppi, Justiina, Justiina2, Valdemar). Ohje on päivitetty 2026-12-11.
 
-> **Linjaus 11.12.2026: äänitteet tuotetaan Lehmuksen puhepalvelussa aina, kun siihen saadaan yhteys.** Tämä koskee kaikkia äänitteitä, esimerkiksi videoiden puhetta, myös silloin, kun käytät alla kuvattuja paikallisia skriptejä (`speak.py`, `read_text.py`). Jos palvelu ei ole käynnissä, sen saa käynnistää. Paikallinen synteesi Macilla on varalla, kun palveluun ei saada yhteyttä tai tarvitset ominaisuutta, jota palvelu ei tue. Lue ennen äänitteiden tekoa [aanitteet-palvelussa.md](aanitteet-palvelussa.md): yhteys Macilta, avaimen käsittely, palvelun ominaisuudet ja kielto sammuttaa Rooliharjoittelun käyttämää palvelua.
+> **Linjaus 11.12.2026: äänitteet tuotetaan Lehmuksen puhepalvelussa aina, kun siihen saadaan yhteys.** Tämä koskee kaikkia äänitteitä, esimerkiksi videoiden puhetta. Alla kuvatut skriptit `speak.py`, `read_text.py` ja `kohtausaanet.py` hoitavat sen itse: ne käyttävät palvelua, kun siihen saadaan SSH-yhteys, ja kertovat rivillä `[puhepalvelu] …`, missä puhe tuotettiin. Valitsin `--paikallinen` pakottaa paikallisen synteesin. Jos palvelu ei ole käynnissä, sen saa käynnistää. Paikallinen synteesi Macilla on varalla, kun palveluun ei saada yhteyttä tai tarvitset ominaisuutta, jota palvelu ei tue. Lue ennen äänitteiden tekoa [aanitteet-palvelussa.md](aanitteet-palvelussa.md): yhteys Macilta, avaimen käsittely, palvelun ominaisuudet ja kielto sammuttaa Rooliharjoittelun käyttämää palvelua.
 
 ## Tilanne
 

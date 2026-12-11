@@ -6,10 +6,11 @@ Whisper's word timestamps.
 The plan has "kohtaukset", each with "id", "tts_teksti", "laukaisut" ([{merkinta, ankkuri, esiintyma}]) and optionally
 "tauko_jalkeen_s". Steps:
 
-1. Synthesis. Each scene's tts_teksti is split into sentences, each sentence is synthesized on its own with f5fi
-   (its text fixes are tuned for single lines, as in read_text.py) with Whisper choosing the best of --candidates
-   takes, and the sentences are joined with SENTENCE_PAUSE_S of silence. Raw takes go to <out>/aani/raaka/ and are
-   reused on a rerun unless --force, so steps 2-4 can be rerun without the model.
+1. Synthesis, on Lehmus's speech service when it can be reached and locally otherwise (palvelu.py, --paikallinen).
+   Each scene's tts_teksti is split into sentences, each sentence is synthesized on its own (f5fi's text fixes are
+   tuned for single lines, as in read_text.py) with Whisper choosing the best of --candidates takes, and the
+   sentences are joined with SENTENCE_PAUSE_S of silence. Raw takes go to <out>/aani/raaka/ and are reused on a rerun
+   unless --force, so steps 2-4 can be rerun without the model.
 2. Loudness. Every scene is set to the same integrated loudness (ITU-R BS.1770, gated), TARGET_LUFS, or lower for all
    if one scene would then peak over PEAK_DBFS. Written to <out>/aani/<id>.wav.
 3. Timing. Whisper (word timestamps) transcribes each normalized scene. The heard words are aligned to the words of
@@ -171,11 +172,11 @@ def find_anchor(text, anchor, occurrence, words):
 
 # ---- steps --------------------------------------------------------------------------------------------------------
 
-def synthesize_scene(tts, f5fi, ref, ref_text, text, raw_dir, scene_id, candidates, seed):
+def synthesize_scene(tausta, ref, ref_text, text, raw_dir, scene_id, candidates, seed):
     pieces, sr, rows = [], None, []
     for n, s in enumerate(sentences(text), 1):
         path = os.path.join(raw_dir, f"{scene_id}_{n}.wav")
-        res = f5fi.synthesize(tts, ref, ref_text, s, path, candidates=candidates, seed=seed)
+        res = tausta.synthesize(ref, ref_text, s, path, candidates=candidates, seed=seed)
         wave, sr = sf.read(path, dtype="float32")
         if pieces:
             pieces.append(np.zeros(int(SENTENCE_PAUSE_S * sr), np.float32))
@@ -231,7 +232,10 @@ def load_tts(f5fi, args):
         have = sorted(f for f in os.listdir(folder) if f.endswith(".wav")) if os.path.isdir(folder) else []
         sys.exit(f"viitettä {args.ref} ei ole. Kansiossa {folder}: {', '.join(have) or 'ei wav-tiedostoja'}")
     ref_text = open(os.path.splitext(args.ref)[0] + ".txt", encoding="utf-8").read().strip()
-    return f5fi.load_model(f5fi.resolve_ckpt(args.ckpt)), ref_text
+    sys.path.insert(0, SCRIPTS)
+    import palvelu
+
+    return palvelu.valitse_tausta(args.ref, paikallinen=args.paikallinen, ckpt=args.ckpt), ref_text
 
 
 def report(rows, total, missing, level, path, notes=()):
@@ -281,7 +285,7 @@ def update(args, plan, out, f5fi):
         sys.exit(f"tuntemattomia kohtauksia: {', '.join(unknown)}")
     notes, written = [], []
 
-    tts, ref_text = load_tts(f5fi, args)
+    tausta, ref_text = load_tts(f5fi, args)
     for i in ids:
         sc = scenes[i]
         raw_path = os.path.join(raw_dir, f"{i}.wav")
@@ -289,7 +293,7 @@ def update(args, plan, out, f5fi):
         if os.path.exists(raw_path) and not os.path.exists(backup):  # the first take is kept over later updates
             os.replace(raw_path, backup)
         print(f"{i}: tuotetaan …", flush=True)
-        wave, sr, synth = synthesize_scene(tts, f5fi, args.ref, ref_text, sc["tts_teksti"], raw_dir, i,
+        wave, sr, synth = synthesize_scene(tausta, args.ref, ref_text, sc["tts_teksti"], raw_dir, i,
                                            args.candidates, args.seed)
         sf.write(raw_path, wave, sr)
         L = loudness(wave, sr)
@@ -346,6 +350,7 @@ def main():
     ap.add_argument("--ref", default=DEFAULT_REF, help="viiteäänite; sen sanat samannimisessä .txt-tiedostossa")
     ap.add_argument("--ckpt", help="oletus: suositeltu hienosäädetty malli (f5fi.FINETUNED_CKPT)")
     ap.add_argument("--candidates", type=int, default=3)
+    palvelu.lisaa_valitsin(ap)
     ap.add_argument("--seed", type=int, default=1)
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--force", action="store_true", help="tuota raakaotot uudelleen, vaikka ne ovat jo olemassa")
@@ -364,6 +369,7 @@ def main():
 
     sys.path.insert(0, SCRIPTS)
     import f5fi
+    import palvelu
 
     if args.update:
         return update(args, plan, out, f5fi)
@@ -375,17 +381,17 @@ def main():
         sys.exit("--no-synth: raakaottoja puuttuu, mitään ei tuotettu eikä tallennettu")
 
     # 1. synthesis
-    raw, sr, synth_rows, tts, ref_text = {}, None, {}, None, None
+    raw, sr, synth_rows, tausta, ref_text = {}, None, {}, None, None
     for sc in scenes:
         path = os.path.join(raw_dir, f"{sc['id']}.wav")
         if os.path.exists(path) and not args.force:
             raw[sc["id"]], sr = sf.read(path, dtype="float32")
             print(f"{sc['id']}: raakaotto on jo olemassa, käytetään sitä")
             continue
-        if tts is None:
-            tts, ref_text = load_tts(f5fi, args)
+        if tausta is None:
+            tausta, ref_text = load_tts(f5fi, args)
         print(f"{sc['id']}: tuotetaan …", flush=True)
-        wave, sr, rows = synthesize_scene(tts, f5fi, args.ref, ref_text, sc["tts_teksti"], raw_dir, sc["id"],
+        wave, sr, rows = synthesize_scene(tausta, args.ref, ref_text, sc["tts_teksti"], raw_dir, sc["id"],
                                           args.candidates, args.seed)
         sf.write(path, wave, sr)
         raw[sc["id"]], synth_rows[sc["id"]] = wave, rows
@@ -415,14 +421,17 @@ def main():
         rows.append(row)
     total = timeline(rows)
 
+    data = {"lahde": os.path.basename(args.plan), "video": plan.get("video"), "aani": plan.get("aani"),
+            "viite": os.path.relpath(args.ref, ROOT),
+            "malli": os.path.relpath(f5fi.resolve_ckpt(args.ckpt), ROOT),
+            "ehdokkaita": args.candidates, "siemen": args.seed, "lauseiden_tauko_s": SENTENCE_PAUSE_S,
+            "aanenvoimakkuus_lufs": round(level, 2), "huippu_enintaan_dbfs": PEAK_DBFS,
+            "aikaleima": "ankkurisanan alku Whisperin sanatason aikaleimoista, sekunteina kohtauksen alusta",
+            "kokonaiskesto_s": total, "kohtaukset": rows, "puuttuvat": missing}
+    if tausta is not None:  # synthesis was done in this run: which backend it was
+        data["tausta"] = tausta.nimi
     path = os.path.join(out, "ajoitus.json")
-    write_json(path, {"lahde": os.path.basename(args.plan), "video": plan.get("video"), "aani": plan.get("aani"),
-                      "viite": os.path.relpath(args.ref, ROOT),
-                      "malli": os.path.relpath(f5fi.resolve_ckpt(args.ckpt), ROOT),
-                      "ehdokkaita": args.candidates, "siemen": args.seed, "lauseiden_tauko_s": SENTENCE_PAUSE_S,
-                      "aanenvoimakkuus_lufs": round(level, 2), "huippu_enintaan_dbfs": PEAK_DBFS,
-                      "aikaleima": "ankkurisanan alku Whisperin sanatason aikaleimoista, sekunteina kohtauksen alusta",
-                      "kokonaiskesto_s": total, "kohtaukset": rows, "puuttuvat": missing})
+    write_json(path, data)
     report(rows, total, missing, level, path)
 
 
