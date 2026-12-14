@@ -318,5 +318,57 @@ class ServiceBackend(unittest.TestCase):
         self.assertTrue(any("paikallisesti" in m for m in logs))
 
 
+
+class Tunnel(unittest.TestCase):
+    """open_tunnel with a fake ssh process; the port check is the real one, so a test server listens on it."""
+
+    class Proc:
+        def __init__(self, exits, code=0, err=""):
+            self.exits, self.returncode, self.stderr = exits, code, io.StringIO(err)
+            self.terminated = False
+
+        def poll(self):
+            return self.returncode if self.exits else None
+
+        def terminate(self):
+            self.terminated = True
+
+    def test_own_connection_not_the_shared_master(self):
+        calls = []
+
+        def popen(argv, **kw):
+            calls.append(argv)
+            return self.Proc(exits=True, code=255, err="channel 0: open failed")
+        with self.assertRaises(palvelu.EiSaatavilla) as e:
+            palvelu.open_tunnel("lehmus", "cn6", 4000, wait_s=1, popen=popen, sleep=lambda s: None)
+        self.assertEqual(len(calls), palvelu.TUNNEL_TRIES)
+        argv = " ".join(calls[0])
+        self.assertIn("ControlMaster=no", argv)
+        self.assertIn("ControlPath=none", argv)
+        self.assertIn("open failed", str(e.exception))
+
+    def test_retries_and_succeeds(self):
+        import socket
+        procs = [self.Proc(exits=True, code=0), None]
+        server = []
+
+        def popen(argv, **kw):
+            p = procs.pop(0)
+            if p is None:  # second try: the "tunnel" listens on the asked port
+                port = int(argv[argv.index("-L") + 1].split(":")[1])
+                srv = socket.socket()
+                srv.bind(("127.0.0.1", port))
+                srv.listen()
+                server.append(srv)
+                p = self.Proc(exits=False)
+            return p
+        try:
+            url, proc = palvelu.open_tunnel("lehmus", "cn6", 4000, wait_s=2, popen=popen, sleep=lambda s: None)
+        finally:
+            for srv in server:
+                srv.close()
+        self.assertTrue(url.startswith("http://127.0.0.1:"))
+        self.assertFalse(proc.exits)
+
 if __name__ == "__main__":
     unittest.main()

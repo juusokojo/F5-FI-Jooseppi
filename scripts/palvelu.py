@@ -83,23 +83,38 @@ def _free_port():
         return s.getsockname()[1]
 
 
-def open_tunnel(host, node, port, wait_s=15):
-    """ssh -L to node:port through the login node. Returns (local url, process)."""
-    local = _free_port()
-    proc = subprocess.Popen(["ssh", *SSH_OPTS, "-N", "-o", "ExitOnForwardFailure=yes",
-                             "-L", f"127.0.0.1:{local}:{node}:{port}", host],
-                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    end = time.monotonic() + wait_s
-    while time.monotonic() < end:
-        if proc.poll() is not None:
-            raise EiSaatavilla("tunneli ei auennut")
-        try:
-            socket.create_connection(("127.0.0.1", local), timeout=1).close()
-            return f"http://127.0.0.1:{local}", proc
-        except OSError:
-            time.sleep(0.2)
-    proc.terminate()
-    raise EiSaatavilla("tunneli ei auennut ajassa")
+# The tunnel is its own SSH connection, never a client of the shared master: a client of a running master hands the
+# forward to the master and exits at once (code 0), which looked like a failed tunnel (bug report 14.12.2026), and the
+# forward would then outlive this process.
+TUNNEL_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ControlMaster=no", "-o", "ControlPath=none",
+               "-o", "ServerAliveInterval=30", "-o", "ExitOnForwardFailure=yes"]
+TUNNEL_TRIES = 3
+
+
+def open_tunnel(host, node, port, wait_s=30, tries=TUNNEL_TRIES, popen=subprocess.Popen, sleep=time.sleep):
+    """ssh -N -L to node:port through the login node, tried `tries` times. Returns (local url, process)."""
+    why = ""
+    for attempt in range(tries):
+        if attempt:
+            sleep(2)
+        local = _free_port()
+        proc = popen(["ssh", *TUNNEL_OPTS, "-N", "-L", f"127.0.0.1:{local}:{node}:{port}", host],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        end = time.monotonic() + wait_s
+        while time.monotonic() < end:
+            if proc.poll() is not None:
+                err = (proc.stderr.read() if proc.stderr else "").strip().splitlines()
+                why = f"ssh poistui koodilla {proc.returncode}" + (f": {err[-1]}" if err else "")
+                break
+            try:
+                socket.create_connection(("127.0.0.1", local), timeout=1).close()
+                return f"http://127.0.0.1:{local}", proc
+            except OSError:
+                sleep(0.2)
+        else:
+            proc.terminate()
+            why = f"portti ei avautunut {wait_s} sekunnissa"
+    raise EiSaatavilla(f"tunneli ei auennut {tries} yrityksellä ({why})")
 
 
 class Yhteys:
