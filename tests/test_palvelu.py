@@ -249,6 +249,14 @@ class Choice(unittest.TestCase):
         self.assertEqual(palvelu.find_voice({"a": ["x"], "b": ["y"]}, "y"), "b")
         self.assertIsNone(palvelu.find_voice({"a": ["x"], "b": ["x"]}, "x"))
         self.assertIsNone(palvelu.find_voice({"a": ["x"]}, "z"))
+        self.assertEqual(palvelu.find_voice({"a": ["x"], "b": ["x"]}, "x", hint="B"), "b")
+        self.assertIsNone(palvelu.find_voice({"a": ["x"], "b": ["x"]}, "x", hint="v3"))
+
+    def test_folder_picks_voice(self):
+        y, *_ = make(http=FakeHTTP(voices={"jooseppi": {"emotions": ["tunne_kertoja_b"]},
+                                           "justiina2": {"emotions": ["tunne_kertoja_b"]}}))
+        t = palvelu.valitse_tausta("/x/data/viite/justiina2/tunne_kertoja_b.wav", yhteys=y, log=lambda m: None)
+        self.assertEqual((t.voice, t.clip), ("justiina2", "tunne_kertoja_b"))
 
 
 class ServiceBackend(unittest.TestCase):

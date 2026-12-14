@@ -16,8 +16,8 @@ The service is never stopped from here: it is shared with Rooliharjoittelu and s
 Candidates (--candidates N): the service makes N takes with seeds seed..seed+N-1 and local Whisper keeps the one
 closest to the text, as f5fi.synthesize does locally. max_pause / longest_pause are applied on the Mac.
 
-A reference is used on the service when a voice there has a clip of the same name (data/viite/v3/viite_selitys_2.wav
--> clip viite_selitys_2). Otherwise, and with an explicit model (--ckpt) or anything else the service does not do,
+A reference is used on the service when a voice there has a clip of the same name; the reference's folder picks the
+voice when several have it (data/viite/justiina2/tunne_kertoja_b.wav -> voice justiina2, clip tunne_kertoja_b). Otherwise, and with an explicit model (--ckpt) or anything else the service does not do,
 the caller asks for local synthesis and says why. A model other than f5fi.FINETUNED_CKPT means local synthesis.
 
 Environment: F5_LEHMUS (SSH host, default lehmus-login1.oulu.fi), F5_PAIKALLINEN=1 (always local).
@@ -314,9 +314,12 @@ def clip_of(ref):
     return os.path.splitext(os.path.basename(ref))[0].lower()
 
 
-def find_voice(voices, clip):
-    """The one voice that has `clip`, or None if none or several have it."""
+def find_voice(voices, clip, hint=None):
+    """The voice that has `clip`: `hint` (the reference's folder, e.g. justiina2) if that voice has it, else the one
+    voice that has it, or None if none or several have it (tunne_kertoja_b is in more than one voice)."""
     hits = [v for v, clips in voices.items() if clip in [c.lower() for c in clips]]
+    if hint and hint.lower() in hits:
+        return hint.lower()
     return hits[0] if len(hits) == 1 else None
 
 
@@ -338,7 +341,7 @@ def valitse_tausta(ref, paikallinen=False, syy=None, ckpt=None, ref_pad_ms=f5fi.
     try:
         y = (yhteys or Yhteys(log=log)).connect()
         clip = clip_of(ref)
-        voice = find_voice(y.voices(), clip)
+        voice = find_voice(y.voices(), clip, hint=os.path.basename(os.path.dirname(os.path.abspath(ref))))
     except (EiSaatavilla, ValueError) as e:
         log(f"paikallinen synteesi: palveluun ei saada yhteyttä ({e})")
         return local
